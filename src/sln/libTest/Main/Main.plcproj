@@ -46,6 +46,15 @@
     <Compile Include="Tests\Enums\_ETcVnColorSpaceTransform_TestSuite.TcPOU">
       <SubType>Code</SubType>
     </Compile>
+    <Compile Include="Tests\Enums\_ETcVnSkeletonOutputMode_TestSuite.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Tests\Enums\_ETcVnStringEncoding_TestSuite.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Tests\Enums\_ETcVnThinningBorderExtension_TestSuite.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
     <Compile Include="Tests\Interfaces\_ITcVnContainer_TestSuite.TcPOU">
       <SubType>Code</SubType>
     </Compile>
@@ -58,6 +67,18 @@
     <Compile Include="Tests\Aliases\_TcVnMatrix3x3_LREAL_TestSuite.TcPOU">
       <SubType>Code</SubType>
     </Compile>
+    <Compile Include="Tests\Mocks\TestThinningExp.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Tests\Mocks\TestExtractSkeletonChainsExp.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Tests\Mocks\TestCreateUndistortionMapsExp.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Tests\Nodes\Vision511Nodes_TestSuite.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
   </ItemGroup>
   <ItemGroup>
     <Folder Include="POUs" />
@@ -67,6 +88,7 @@
     <Folder Include="Tests\Interfaces" />
     <Folder Include="Tests\Functions" />
     <Folder Include="Tests\Structs" />
+    <Folder Include="Tests\Mocks" />
   </ItemGroup>
   <ItemGroup>
     <PlaceholderReference Include="mobject-graph-plc-pack">
@@ -90,7 +112,7 @@
       <Namespace>Tc3_Module</Namespace>
     </PlaceholderReference>
     <PlaceholderReference Include="Tc3_Vision">
-      <DefaultResolution>Tc3_Vision, 5.10.2.0 (Beckhoff Automation GmbH)</DefaultResolution>
+      <DefaultResolution>Tc3_Vision, 5.11.3.0 (Beckhoff Automation GmbH)</DefaultResolution>
       <Namespace>Tc3_Vision</Namespace>
     </PlaceholderReference>
     <PlaceholderReference Include="TcUnit">
@@ -108,7 +130,7 @@
     <LibraryReference Include="mobject-core,0.10.0,mobject">
       <Namespace>mobject_core</Namespace>
     </LibraryReference>
-    <LibraryReference Include="mobject-graph-vision-pack,0.14.0,mobject">
+    <LibraryReference Include="mobject-graph-vision-pack,0.15.0,mobject">
       <Namespace>mobject_graph_vision_pack</Namespace>
     </LibraryReference>
   </ItemGroup>
@@ -125,7 +147,7 @@
   </ItemGroup>
   <ItemGroup>
     <PlaceholderResolution Include="Tc3_Vision">
-      <Resolution>Tc3_Vision, 5.10.3.0 (Beckhoff Automation GmbH)</Resolution>
+      <Resolution>Tc3_Vision, 5.11.3.0 (Beckhoff Automation GmbH)</Resolution>
     </PlaceholderResolution>
   </ItemGroup>
   <ProjectExtensions>

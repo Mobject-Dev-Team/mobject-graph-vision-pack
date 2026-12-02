@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.15.0-beta — TwinCAT Vision 5.11
+
+- resolves Tc3_Vision 5.11.3.0 (was 5.10.3.0) in the library and libTest. A PLC which links this version needs the TC3 Vision 5.11 runtime.
+- added the 5.11 nodes:
+  - `Vision/Image Filtering/F_VN_Thinning` and `F_VN_ThinningExp`: thin a binary USINT image to a one pixel wide skeleton (Zhang-Suen). Exp exposes `nMaxIterations` and `nBorderExtension`.
+  - `Vision/Image Analysis/F_VN_ExtractSkeletonChains` and `F_VN_ExtractSkeletonChainsExp`: the skeleton as ordered point chains (`Vector_Vector_TcVnPoint2_DINT`) with per-point thickness (`Vector_Vector_REAL`). Exp adds chain lengths, closed flags and component indices, and the output mode, thickness bound, noise filter, spur pruning, border extension and distance type.
+  - `Vision/Geometric and Coordinate Transformations/Calibration/F_VN_CreateUndistortionMaps` and `F_VN_CreateUndistortionMapsExp` (Metrology 2D): remap maps which compensate lens distortion. Exp adds the new camera matrix and the map 1 type (INT with 2 channels, or REAL with 1 or 2).
+- added the 5.11 enums `ETcVnSkeletonOutputMode`, `ETcVnThinningBorderExtension` and `ETcVnStringEncoding`.
+- libTest references vision pack 0.15.0 and adds suites for the three enums and `Vision511Nodes_TestSuite` (thinning a bar, the main line of a bar, a ring kept closed, identity undistortion maps in REAL and fixed point).
+
 ## v0.14.0-beta — mobject-graph 0.20.0
 
 - rebuilt against mobject-graph 0.20.0 (async nodes) and mobject-graph-plc-pack 0.21.0. No node changes.

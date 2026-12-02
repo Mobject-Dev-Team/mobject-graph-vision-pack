@@ -19,7 +19,7 @@
     <Company>mobject</Company>
     <Released>false</Released>
     <Title>mobject-graph-vision-pack</Title>
-    <ProjectVersion>0.14.0</ProjectVersion>
+    <ProjectVersion>0.15.0</ProjectVersion>
     <DefaultNamespace>mobject-graph-vision-pack</DefaultNamespace>
     <Placeholder>mobject-graph-vision-pack</Placeholder>
     <Author>mobject dev team</Author>
@@ -65,7 +65,7 @@
       <Namespace>Tc3_Module</Namespace>
     </PlaceholderReference>
     <PlaceholderReference Include="Tc3_Vision">
-      <DefaultResolution>Tc3_Vision, 5.10.2.0 (Beckhoff Automation GmbH)</DefaultResolution>
+      <DefaultResolution>Tc3_Vision, 5.11.3.0 (Beckhoff Automation GmbH)</DefaultResolution>
       <Namespace>Tc3_Vision</Namespace>
     </PlaceholderReference>
   </ItemGroup>
@@ -562,6 +562,9 @@
     <Compile Include="Datatypes\Enums\_ETcVnSignedNormalization.TcPOU">
       <SubType>Code</SubType>
     </Compile>
+    <Compile Include="Datatypes\Enums\_ETcVnSkeletonOutputMode.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
     <Compile Include="Datatypes\Enums\_ETcVnSolvePnPMethod.TcPOU">
       <SubType>Code</SubType>
       <ExcludeFromBuild>false</ExcludeFromBuild>
@@ -569,6 +572,9 @@
     <Compile Include="Datatypes\Enums\_ETcVnSta.TcPOU">
       <SubType>Code</SubType>
       <ExcludeFromBuild>false</ExcludeFromBuild>
+    </Compile>
+    <Compile Include="Datatypes\Enums\_ETcVnStringEncoding.TcPOU">
+      <SubType>Code</SubType>
     </Compile>
     <Compile Include="Datatypes\Enums\_ETcVnStructuringElementShape.TcPOU">
       <SubType>Code</SubType>
@@ -590,6 +596,9 @@
       <ExcludeFromBuild>false</ExcludeFromBuild>
     </Compile>
     <Compile Include="Datatypes\Enums\_ETcVnTemplateMatchMethod.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Datatypes\Enums\_ETcVnThinningBorderExtension.TcPOU">
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="Datatypes\Enums\_ETcVnThresholdType.TcPOU">
@@ -2797,6 +2806,12 @@
     <Compile Include="Nodes\Geometric and Coord Transform\Calibration\Node_F_VN_CompensateLensDistortionExp2.TcPOU">
       <SubType>Code</SubType>
     </Compile>
+    <Compile Include="Nodes\Geometric and Coord Transform\Calibration\Node_F_VN_CreateUndistortionMaps.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Nodes\Geometric and Coord Transform\Calibration\Node_F_VN_CreateUndistortionMapsExp.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
     <Compile Include="Nodes\Geometric and Coord Transform\Calibration\Node_F_VN_CompensateLensDistortionForPointsExp2.TcPOU">
       <SubType>Code</SubType>
     </Compile>
@@ -3040,6 +3055,12 @@
     <Compile Include="Nodes\Image Analysis\Node_F_VN_DistanceTransformationExp.TcPOU">
       <SubType>Code</SubType>
     </Compile>
+    <Compile Include="Nodes\Image Analysis\Node_F_VN_ExtractSkeletonChains.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Nodes\Image Analysis\Node_F_VN_ExtractSkeletonChainsExp.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
     <Compile Include="Nodes\Image Analysis\Node_F_VN_ImageAverage.TcPOU">
       <SubType>Code</SubType>
     </Compile>
@@ -3230,6 +3251,12 @@
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="Nodes\Image Filtering\Node_F_VN_MorphologicalOperator.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Nodes\Image Filtering\Node_F_VN_Thinning.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Nodes\Image Filtering\Node_F_VN_ThinningExp.TcPOU">
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="Nodes\Image Filtering\Node_F_VN_RemoveLocalMinima.TcPOU">
@@ -3715,7 +3742,7 @@
   </ItemGroup>
   <ItemGroup>
     <PlaceholderResolution Include="Tc3_Vision">
-      <Resolution>Tc3_Vision, 5.10.3.0 (Beckhoff Automation GmbH)</Resolution>
+      <Resolution>Tc3_Vision, 5.11.3.0 (Beckhoff Automation GmbH)</Resolution>
     </PlaceholderResolution>
   </ItemGroup>
   <ItemGroup>

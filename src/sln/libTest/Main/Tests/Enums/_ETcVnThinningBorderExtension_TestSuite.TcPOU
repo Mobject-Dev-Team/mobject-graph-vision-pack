@@ -1,0 +1,421 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.12">
+  <POU Name="_ETcVnThinningBorderExtension_TestSuite" Id="{2f4125fd-0940-4ecf-be3c-b7b8be716b4b}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK _ETcVnThinningBorderExtension_TestSuite EXTENDS TcUnit.FB_TestSuite
+VAR
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[TestAddress();
+TestClearReference();
+TestClone();
+TestTypeNameReturnsExpected();
+TestIdentifierReturnsExpected();
+TestMakeReferenceToFollowsReference();
+TestMakeReferenceToUpdatesReference();
+TestSize();
+TestValueReturnsExpectedAfterInit();
+TestValueReturnsExpectedAfterChange();
+TestSerializeTypeWith();
+TestSerializeWith();
+TestTryDeserializeFrom();
+TestTryMakeReferenceToFollowsReference();
+TestTryMakeReferenceToUpdatesReference();
+]]></ST>
+    </Implementation>
+    <Method Name="TestAddress" Id="{510eb7ed-a071-4446-922f-078118d6f951}">
+      <Declaration><![CDATA[METHOD PUBLIC TestAddress
+VAR
+    _type : _ETcVnThinningBorderExtension(ETcVnThinningBorderExtension.TCVN_TBE_NONE);
+    notExpected : PVOID := 0;
+    actual : PVOID;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestAddress');
+
+actual := _type.Address;
+
+AssertFalse(
+    Condition := (notExpected = actual),
+    Message := 'Type did not return a valid address.'
+);
+
+TEST_FINISHED();
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestClearReference" Id="{6f8076ac-b017-40f2-97e0-b86654909cbb}">
+      <Declaration><![CDATA[METHOD PUBLIC TestClearReference
+VAR
+    _type : _ETcVnThinningBorderExtension(ETcVnThinningBorderExtension.TCVN_TBE_NONE);
+	target : ETcVnThinningBorderExtension := ETcVnThinningBorderExtension.TCVN_TBE_NONE;
+    expected : ETcVnThinningBorderExtension := ETcVnThinningBorderExtension.TCVN_TBE_NONE;
+    actual : ETcVnThinningBorderExtension;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestClearReference');
+
+_type.MakeReferenceTo(target);
+_type.ClearReference();
+target := ETcVnThinningBorderExtension.TCVN_TBE_LEFT;
+
+actual := _type.Value;
+
+AssertEquals(
+    Expected := expected,
+    Actual := actual,
+    Message := 'Value continued to follow target.'
+);
+
+TEST_FINISHED();
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestClone" Id="{1cc53d0e-d75d-473c-b45d-bb821d52e119}">
+      <Declaration><![CDATA[METHOD PUBLIC TestClone
+VAR
+    _type : _ETcVnThinningBorderExtension(ETcVnThinningBorderExtension.TCVN_TBE_NONE);
+	clone : I_Datatype;
+	isValidClone : BOOL;
+	compareResult : DINT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestClone');
+
+clone := _type.Clone();
+
+isValidClone := clone <> 0;
+
+IF isValidClone THEN
+	compareResult := memcmp(_type.Address, clone.Address, clone.Size);
+END_IF
+
+AssertTrue(
+	Condition := isValidClone,
+	Message := 'Clone did not produce a clone'
+);
+
+AssertEquals_DINT(
+	Expected := 0,
+    Actual := compareResult,
+    Message := 'Clone did not return a valid clone.'
+);
+
+clone.Dispose();
+
+TEST_FINISHED();
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestIdentifierReturnsExpected" Id="{89338a92-001a-42fd-a1ba-069b64388cc6}">
+      <Declaration><![CDATA[METHOD PUBLIC TestIdentifierReturnsExpected
+VAR
+    _type : _ETcVnThinningBorderExtension(ETcVnThinningBorderExtension.TCVN_TBE_NONE);
+    expected : STRING := 'ETcVnThinningBorderExtension';
+    actual : STRING;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestIdentifierReturnsExpected');
+
+actual := _type.Identifier;
+
+AssertEquals_STRING(
+    Expected := expected,
+    Actual := actual,
+    Message := 'Type did not return correct iec type.'
+);
+
+TEST_FINISHED();
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestMakeReferenceToFollowsReference" Id="{4b994e19-4605-4ea3-b4e2-3cffeb6bfeea}">
+      <Declaration><![CDATA[METHOD PUBLIC TestMakeReferenceToFollowsReference
+VAR
+    _type : _ETcVnThinningBorderExtension(ETcVnThinningBorderExtension.TCVN_TBE_NONE);
+	target : ETcVnThinningBorderExtension := ETcVnThinningBorderExtension.TCVN_TBE_NONE;
+    expected : ETcVnThinningBorderExtension := ETcVnThinningBorderExtension.TCVN_TBE_LEFT;
+    actual : ETcVnThinningBorderExtension;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestMakeReferenceToFollowsReference');
+
+_type.MakeReferenceTo(target);
+target := ETcVnThinningBorderExtension.TCVN_TBE_LEFT;
+
+actual := _type.Value;
+
+AssertEquals(
+    Expected := expected,
+    Actual := actual,
+    Message := 'Value did not follow target change.'
+);
+
+TEST_FINISHED();
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestMakeReferenceToUpdatesReference" Id="{0d5f4a02-89bd-452f-aff9-e8c0ddcb6f49}">
+      <Declaration><![CDATA[METHOD PUBLIC TestMakeReferenceToUpdatesReference
+VAR
+    _type : _ETcVnThinningBorderExtension(ETcVnThinningBorderExtension.TCVN_TBE_NONE);
+	target : ETcVnThinningBorderExtension := ETcVnThinningBorderExtension.TCVN_TBE_NONE;
+    expected : ETcVnThinningBorderExtension := ETcVnThinningBorderExtension.TCVN_TBE_LEFT;
+    actual : ETcVnThinningBorderExtension;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestMakeReferenceToUpdatesReference');
+
+_type.MakeReferenceTo(target);
+_type.Value := ETcVnThinningBorderExtension.TCVN_TBE_LEFT;
+
+actual := target;
+
+AssertEquals(
+    Expected := expected,
+    Actual := actual,
+    Message := 'Value did not update target.'
+);
+
+TEST_FINISHED();
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestSerializeTypeWith" Id="{e8c9b133-c0cc-4f6c-9b9c-560d3ea4e93b}">
+      <Declaration><![CDATA[METHOD PUBLIC TestSerializeTypeWith
+VAR
+    _type : _ETcVnThinningBorderExtension(ETcVnThinningBorderExtension.TCVN_TBE_NONE);
+    serializer : JsonSerializer;
+    expected : STRING(500) := '{"typeName":"ENUM","identifier":"ETcVnThinningBorderExtension","enumerations":["TCVN_TBE_NONE","TCVN_TBE_LEFT","TCVN_TBE_TOP","TCVN_TBE_RIGHT","TCVN_TBE_BOTTOM","TCVN_TBE_ALL"],"baseType":{"typeName":"UDINT","minValue":0,"maxValue":4294967295,"isSigned":false,"isFloat":false}}'; 
+    actual : STRING(500);
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestSerializeTypeWith');
+
+serializer.Reset();
+_type.SerializeTypeWith(serializer);
+serializer.TryGetSerializedData(ADR(actual), SIZEOF(actual));
+
+AssertEquals_STRING(
+    Expected := expected,
+    Actual := actual,
+    Message := 'Serialization of type did not return correct string.'
+);
+
+TEST_FINISHED();
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestSerializeWith" Id="{f20f5abe-0101-4fd8-a6d7-eb0024211570}">
+      <Declaration><![CDATA[METHOD PUBLIC TestSerializeWith
+VAR
+    _type : _ETcVnThinningBorderExtension(ETcVnThinningBorderExtension.TCVN_TBE_NONE);
+    serializer : JsonSerializer;
+    expected : STRING := '"TCVN_TBE_NONE"';
+    actual : STRING(500);
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestSerializeWith');
+
+serializer.Reset();
+_type.SerializeWith(serializer);
+serializer.TryGetSerializedData(ADR(actual), SIZEOF(actual));
+
+AssertEquals_STRING(
+    Expected := expected,
+    Actual := actual,
+    Message := 'Serialization of type data did not return correct string.'
+);
+
+TEST_FINISHED();
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestSize" Id="{81e9585d-6f00-4554-9318-c927bfd5baa4}">
+      <Declaration><![CDATA[METHOD PUBLIC TestSize
+VAR
+    _type : _ETcVnThinningBorderExtension(ETcVnThinningBorderExtension.TCVN_TBE_NONE);
+    expected : UDINT := SIZEOF(ETcVnThinningBorderExtension);
+    actual : UDINT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestSize');
+
+actual := _type.Size;
+
+AssertEquals_UDINT(
+    Expected := Expected,
+    Actual := actual,
+    Message := 'Type did not return the correct size.'
+);
+
+TEST_FINISHED();
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestTryDeserializeFrom" Id="{aa6b888d-dd0c-4ba3-8c93-75b8de163b3a}">
+      <Declaration><![CDATA[METHOD PUBLIC TestTryDeserializeFrom
+VAR
+    deserializer : JsonDeserializer;
+    feedback : DeserializerFeedback;
+    json : STRING := '"TCVN_TBE_NONE"';
+    _type : _ETcVnThinningBorderExtension(ETcVnThinningBorderExtension.TCVN_TBE_NONE);
+    expected : ETcVnThinningBorderExtension := ETcVnThinningBorderExtension.TCVN_TBE_NONE;
+    actual : ETcVnThinningBorderExtension;
+ END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestTryDeserializeFrom');
+
+deserializer.Reset();
+deserializer.TryLoad(json);
+_type.TryDeserializeFrom(Deserializer, Feedback);
+
+actual := _type.Value;
+
+AssertEquals(
+    Expected := expected,
+    Actual := actual,
+    Message := 'Type did not deserialize correctly.'
+);
+
+TEST_FINISHED();
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestTryMakeReferenceToFollowsReference" Id="{6a4649cd-f975-4fe7-a5dc-a2862185691c}">
+      <Declaration><![CDATA[METHOD PUBLIC TestTryMakeReferenceToFollowsReference
+VAR
+    _type : _ETcVnThinningBorderExtension(ETcVnThinningBorderExtension.TCVN_TBE_NONE);
+	target : _ETcVnThinningBorderExtension(ETcVnThinningBorderExtension.TCVN_TBE_NONE);
+    expected : ETcVnThinningBorderExtension := ETcVnThinningBorderExtension.TCVN_TBE_LEFT;
+    actual : ETcVnThinningBorderExtension;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestTryMakeReferenceToFollowsReference');
+
+_type.TryMakeReferenceTo(target);
+target.Value := ETcVnThinningBorderExtension.TCVN_TBE_LEFT;
+
+actual := _type.Value;
+
+AssertEquals(
+    Expected := expected,
+    Actual := actual,
+    Message := 'Value did not follow target change.'
+);
+
+TEST_FINISHED();
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestTryMakeReferenceToUpdatesReference" Id="{91e4725f-cc03-493a-b9a9-9c0b6bfd89a8}">
+      <Declaration><![CDATA[METHOD PUBLIC TestTryMakeReferenceToUpdatesReference
+VAR
+    _type : _ETcVnThinningBorderExtension(ETcVnThinningBorderExtension.TCVN_TBE_NONE);
+	target : _ETcVnThinningBorderExtension(ETcVnThinningBorderExtension.TCVN_TBE_NONE);
+    expected : ETcVnThinningBorderExtension := ETcVnThinningBorderExtension.TCVN_TBE_LEFT;
+    actual : ETcVnThinningBorderExtension;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestTryMakeReferenceToUpdatesReference');
+
+_type.TryMakeReferenceTo(target);
+_type.Value := ETcVnThinningBorderExtension.TCVN_TBE_LEFT;
+
+actual := target.Value;
+
+AssertEquals(
+    Expected := expected,
+    Actual := actual,
+    Message := 'Value did not update target.'
+);
+
+TEST_FINISHED();
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestTypeNameReturnsExpected" Id="{58e0b6e8-ee51-41a6-b51d-40b79443d3ab}">
+      <Declaration><![CDATA[METHOD PUBLIC TestTypeNameReturnsExpected
+VAR
+    _type : _ETcVnThinningBorderExtension(ETcVnThinningBorderExtension.TCVN_TBE_NONE);
+    expected : STRING := 'ENUM';
+    actual : STRING;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestTypeNameReturnsExpected');
+
+actual := _type.TypeName;
+
+AssertEquals_STRING(
+    Expected := expected,
+    Actual := actual,
+    Message := 'Type did not return correct iec type.'
+);
+
+TEST_FINISHED();
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestValueReturnsExpectedAfterChange" Id="{10dfb6f3-2199-4cc1-a9ca-cf4a5e4a12b0}">
+      <Declaration><![CDATA[METHOD PUBLIC TestValueReturnsExpectedAfterChange
+VAR
+    _type : _ETcVnThinningBorderExtension(ETcVnThinningBorderExtension.TCVN_TBE_NONE);
+    expected : ETcVnThinningBorderExtension := ETcVnThinningBorderExtension.TCVN_TBE_LEFT;
+    actual : ETcVnThinningBorderExtension;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestValueReturnsExpectedAfterChange');
+
+_type.Value := ETcVnThinningBorderExtension.TCVN_TBE_LEFT;
+
+actual := _type.Value;
+
+AssertEquals(
+    Expected := expected,
+    Actual := actual,
+    Message := 'Expected value not returned after change.'
+);
+
+TEST_FINISHED();
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestValueReturnsExpectedAfterInit" Id="{5f301f83-e29c-4b81-885d-b288c49a2175}">
+      <Declaration><![CDATA[METHOD PUBLIC TestValueReturnsExpectedAfterInit
+VAR
+    _type : _ETcVnThinningBorderExtension(ETcVnThinningBorderExtension.TCVN_TBE_NONE);
+    expected : ETcVnThinningBorderExtension := ETcVnThinningBorderExtension.TCVN_TBE_NONE;
+    actual : ETcVnThinningBorderExtension;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestValueReturnsExpectedAfterInit');
+
+actual := _type.Value;
+
+AssertEquals(
+    Expected := expected,
+    Actual := actual,
+    Message := 'Expected value not returned after Init.'
+);
+
+TEST_FINISHED();
+]]></ST>
+      </Implementation>
+    </Method>
+  </POU>
+</TcPlcObject>

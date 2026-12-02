@@ -1,0 +1,64 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.18">
+  <POU Name="TestThinningExp" Id="{091e19dc-7ce0-4711-b47c-11831d1fd512}" SpecialFunc="None">
+    <Declaration><![CDATA[{attribute 'linkalways'}
+{attribute 'no_explicit_call' := 'This FB is a CLASS and must be accessed using methods or properties'}
+{attribute 'enable_dynamic_creation'}
+// Node_F_VN_ThinningExp with a source loader and getters, so a test can run it without a graph.
+FUNCTION_BLOCK TestThinningExp EXTENDS Node_F_VN_ThinningExp
+VAR
+	source : ITcVnImage;
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[]]></ST>
+    </Implementation>
+    <Method Name="LoadSource" Id="{07711214-0a79-4fe3-bbf9-62c57d2abdf0}">
+      <Declaration><![CDATA[METHOD PUBLIC LoadSource : HRESULT
+VAR_INPUT
+	pData : PVOID; // nWidth * nHeight USINT pixels, row by row
+	nWidth : UDINT;
+	nHeight : UDINT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[LoadSource := F_VN_CreateImageFromArray(pData := pData, ipImage := source, nWidth := nWidth, nHeight := nHeight, ePixelType := ETcVnElementType.TCVN_ET_USINT, nChannelNum := 1, hrPrev := S_OK);
+ipSrcImage.MakeReferenceTo(source);]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="SetMaxIterations" Id="{170493cf-8a3f-4cf4-88ef-7787ebfd6f6a}">
+      <Declaration><![CDATA[METHOD PUBLIC SetMaxIterations
+VAR_INPUT
+	Value : DINT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[nMaxIterations.Value := Value;]]></ST>
+      </Implementation>
+    </Method>
+    <Property Name="DestImage" Id="{3adaf9b7-b618-43ea-b518-e88cb08869ac}">
+      <Declaration><![CDATA[PROPERTY PUBLIC DestImage : ITcVnImage
+]]></Declaration>
+      <Get Name="Get" Id="{e50f6051-cdf7-4d8a-bed7-5008c847729b}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[DestImage := ipDestImage.Value;]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
+    <Property Name="Result" Id="{05d051bf-7262-4c9b-8c59-1157d92eec48}">
+      <Declaration><![CDATA[PROPERTY PUBLIC Result : HRESULT
+]]></Declaration>
+      <Get Name="Get" Id="{62e5150a-f19a-4269-a445-7e72f3323c9a}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[Result := hresult.Value;]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
+  </POU>
+</TcPlcObject>

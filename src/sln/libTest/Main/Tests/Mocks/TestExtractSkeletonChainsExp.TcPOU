@@ -1,0 +1,88 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.18">
+  <POU Name="TestExtractSkeletonChainsExp" Id="{90dace80-4a32-4cb6-9fa5-bd52157ad937}" SpecialFunc="None">
+    <Declaration><![CDATA[{attribute 'linkalways'}
+{attribute 'no_explicit_call' := 'This FB is a CLASS and must be accessed using methods or properties'}
+{attribute 'enable_dynamic_creation'}
+// Node_F_VN_ExtractSkeletonChainsExp with a source loader, a mode setter and getters, so a test can run it without a graph.
+FUNCTION_BLOCK TestExtractSkeletonChainsExp EXTENDS Node_F_VN_ExtractSkeletonChainsExp
+VAR
+	source : ITcVnImage;
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[]]></ST>
+    </Implementation>
+    <Method Name="LoadSource" Id="{534142c7-c0bb-49c2-bf99-2cb80e694e1f}">
+      <Declaration><![CDATA[METHOD PUBLIC LoadSource : HRESULT
+VAR_INPUT
+	pData : PVOID; // nWidth * nHeight USINT pixels, row by row
+	nWidth : UDINT;
+	nHeight : UDINT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[LoadSource := F_VN_CreateImageFromArray(pData := pData, ipImage := source, nWidth := nWidth, nHeight := nHeight, ePixelType := ETcVnElementType.TCVN_ET_USINT, nChannelNum := 1, hrPrev := S_OK);
+ipSrcImage.MakeReferenceTo(source);]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="SetOutputMode" Id="{d6ab5e16-927c-42dc-9d18-3b2126ec9d30}">
+      <Declaration><![CDATA[METHOD PUBLIC SetOutputMode
+VAR_INPUT
+	Value : ETcVnSkeletonOutputMode;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[eOutputMode.Value := Value;]]></ST>
+      </Implementation>
+    </Method>
+    <Property Name="ChainPoints" Id="{20678f11-5c23-4d76-a3bf-d938eb49604e}">
+      <Declaration><![CDATA[PROPERTY PUBLIC ChainPoints : ITcVnContainer
+]]></Declaration>
+      <Get Name="Get" Id="{13a92236-567a-4562-88c7-abb7b4f603e8}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[ChainPoints := ipChainPoints.Value;]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
+    <Property Name="ChainLengths" Id="{7a7d1864-f558-47b6-ba04-bb2c6fb84b48}">
+      <Declaration><![CDATA[PROPERTY PUBLIC ChainLengths : ITcVnContainer
+]]></Declaration>
+      <Get Name="Get" Id="{371f0df8-41bd-46f0-b27b-a62e2ecd43db}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[ChainLengths := ipChainLengths.Value;]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
+    <Property Name="ChainClosed" Id="{f39d2e68-9bec-415a-bab5-193d1e7bedd1}">
+      <Declaration><![CDATA[PROPERTY PUBLIC ChainClosed : ITcVnContainer
+]]></Declaration>
+      <Get Name="Get" Id="{745e1092-df3a-4c7b-9ec0-270fa5e09c5a}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[ChainClosed := ipChainClosed.Value;]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
+    <Property Name="Result" Id="{315b96bb-f139-4885-9a5d-9b5a41e8697b}">
+      <Declaration><![CDATA[PROPERTY PUBLIC Result : HRESULT
+]]></Declaration>
+      <Get Name="Get" Id="{3ecdf7cc-641c-469e-b881-186e5ca0a88f}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[Result := hresult.Value;]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
+  </POU>
+</TcPlcObject>

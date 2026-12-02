@@ -747,6 +747,8 @@ VAR
     node_F_VN_CompensateLensDistortion : Node_F_VN_CompensateLensDistortion;
     node_F_VN_CompensateLensDistortionExp1 : Node_F_VN_CompensateLensDistortionExp1;
     node_F_VN_CompensateLensDistortionExp2 : Node_F_VN_CompensateLensDistortionExp2;
+    node_F_VN_CreateUndistortionMaps : Node_F_VN_CreateUndistortionMaps;
+    node_F_VN_CreateUndistortionMapsExp : Node_F_VN_CreateUndistortionMapsExp;
     node_F_VN_CompensateLensDistortionForPoints : Node_F_VN_CompensateLensDistortionForPoints;
     node_F_VN_CompensateLensDistortionForPointsExp1 : Node_F_VN_CompensateLensDistortionForPointsExp1;
     node_F_VN_CompensateLensDistortionForPointsExp2 : Node_F_VN_CompensateLensDistortionForPointsExp2;
@@ -875,6 +877,8 @@ VAR
     node_F_VN_CountNonZeroPixels : Node_F_VN_CountNonZeroPixels;
     node_F_VN_DistanceTransformation : Node_F_VN_DistanceTransformation;
     node_F_VN_DistanceTransformationExp : Node_F_VN_DistanceTransformationExp;
+    node_F_VN_ExtractSkeletonChains : Node_F_VN_ExtractSkeletonChains;
+    node_F_VN_ExtractSkeletonChainsExp : Node_F_VN_ExtractSkeletonChainsExp;
     node_F_VN_InnerCircle : Node_F_VN_InnerCircle;
     node_F_VN_InnerCircleExp : Node_F_VN_InnerCircleExp;
     node_F_VN_GetConnectedComponent : Node_F_VN_GetConnectedComponent;
@@ -948,6 +952,8 @@ VAR
     node_F_VN_LocalMinima : Node_F_VN_LocalMinima;
     node_F_VN_MedianFilter : Node_F_VN_MedianFilter;
     node_F_VN_MorphologicalOperator : Node_F_VN_MorphologicalOperator;
+    node_F_VN_Thinning : Node_F_VN_Thinning;
+    node_F_VN_ThinningExp : Node_F_VN_ThinningExp;
     node_F_VN_RemoveLocalMaxima : Node_F_VN_RemoveLocalMaxima;
     node_F_VN_RemoveLocalMinima : Node_F_VN_RemoveLocalMinima;
     node_F_VN_ScharrFilter : Node_F_VN_ScharrFilter;
@@ -1907,6 +1913,8 @@ NodeFactory.AddNodeAsPrototype('Vision/Geometric and Coordinate Transformations/
 NodeFactory.AddNodeAsPrototype('Vision/Geometric and Coordinate Transformations/Calibration/F_VN_CompensateLensDistortion', node_F_VN_CompensateLensDistortion);
 NodeFactory.AddNodeAsPrototype('Vision/Geometric and Coordinate Transformations/Calibration/F_VN_CompensateLensDistortionExp1', node_F_VN_CompensateLensDistortionExp1);
 NodeFactory.AddNodeAsPrototype('Vision/Geometric and Coordinate Transformations/Calibration/F_VN_CompensateLensDistortionExp2', node_F_VN_CompensateLensDistortionExp2);
+NodeFactory.AddNodeAsPrototype('Vision/Geometric and Coordinate Transformations/Calibration/F_VN_CreateUndistortionMaps', node_F_VN_CreateUndistortionMaps);
+NodeFactory.AddNodeAsPrototype('Vision/Geometric and Coordinate Transformations/Calibration/F_VN_CreateUndistortionMapsExp', node_F_VN_CreateUndistortionMapsExp);
 NodeFactory.AddNodeAsPrototype('Vision/Geometric and Coordinate Transformations/Calibration/F_VN_CompensateLensDistortionForPoints', node_F_VN_CompensateLensDistortionForPoints);
 NodeFactory.AddNodeAsPrototype('Vision/Geometric and Coordinate Transformations/Calibration/F_VN_CompensateLensDistortionForPointsExp1', node_F_VN_CompensateLensDistortionForPointsExp1);
 NodeFactory.AddNodeAsPrototype('Vision/Geometric and Coordinate Transformations/Calibration/F_VN_CompensateLensDistortionForPointsExp2', node_F_VN_CompensateLensDistortionForPointsExp2);
@@ -2033,6 +2041,8 @@ NodeFactory.AddNodeAsPrototype('Vision/Image Analysis/F_VN_ConnectedComponentsWi
 NodeFactory.AddNodeAsPrototype('Vision/Image Analysis/F_VN_CountNonZeroPixels', node_F_VN_CountNonZeroPixels);
 NodeFactory.AddNodeAsPrototype('Vision/Image Analysis/F_VN_DistanceTransformation', node_F_VN_DistanceTransformation);
 NodeFactory.AddNodeAsPrototype('Vision/Image Analysis/F_VN_DistanceTransformationExp', node_F_VN_DistanceTransformationExp);
+NodeFactory.AddNodeAsPrototype('Vision/Image Analysis/F_VN_ExtractSkeletonChains', node_F_VN_ExtractSkeletonChains);
+NodeFactory.AddNodeAsPrototype('Vision/Image Analysis/F_VN_ExtractSkeletonChainsExp', node_F_VN_ExtractSkeletonChainsExp);
 NodeFactory.AddNodeAsPrototype('Vision/Image Analysis/F_VN_InnerCircle', node_F_VN_InnerCircle);
 NodeFactory.AddNodeAsPrototype('Vision/Image Analysis/F_VN_InnerCircleExp', node_F_VN_InnerCircleExp);
 NodeFactory.AddNodeAsPrototype('Vision/Image Analysis/F_VN_GetConnectedComponent', node_F_VN_GetConnectedComponent);
@@ -2106,6 +2116,8 @@ NodeFactory.AddNodeAsPrototype('Vision/Image Filtering/F_VN_LocalMaxima', node_F
 NodeFactory.AddNodeAsPrototype('Vision/Image Filtering/F_VN_LocalMinima', node_F_VN_LocalMinima);
 NodeFactory.AddNodeAsPrototype('Vision/Image Filtering/F_VN_MedianFilter', node_F_VN_MedianFilter);
 NodeFactory.AddNodeAsPrototype('Vision/Image Filtering/F_VN_MorphologicalOperator', node_F_VN_MorphologicalOperator);
+NodeFactory.AddNodeAsPrototype('Vision/Image Filtering/F_VN_Thinning', node_F_VN_Thinning);
+NodeFactory.AddNodeAsPrototype('Vision/Image Filtering/F_VN_ThinningExp', node_F_VN_ThinningExp);
 NodeFactory.AddNodeAsPrototype('Vision/Image Filtering/F_VN_RemoveLocalMaxima', node_F_VN_RemoveLocalMaxima);
 NodeFactory.AddNodeAsPrototype('Vision/Image Filtering/F_VN_RemoveLocalMinima', node_F_VN_RemoveLocalMinima);
 NodeFactory.AddNodeAsPrototype('Vision/Image Filtering/F_VN_ScharrFilter', node_F_VN_ScharrFilter);

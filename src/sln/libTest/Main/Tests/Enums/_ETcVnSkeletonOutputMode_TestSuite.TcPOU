@@ -1,0 +1,421 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.12">
+  <POU Name="_ETcVnSkeletonOutputMode_TestSuite" Id="{fb17b1ff-3b88-47c7-b433-f773df82869f}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK _ETcVnSkeletonOutputMode_TestSuite EXTENDS TcUnit.FB_TestSuite
+VAR
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[TestAddress();
+TestClearReference();
+TestClone();
+TestTypeNameReturnsExpected();
+TestIdentifierReturnsExpected();
+TestMakeReferenceToFollowsReference();
+TestMakeReferenceToUpdatesReference();
+TestSize();
+TestValueReturnsExpectedAfterInit();
+TestValueReturnsExpectedAfterChange();
+TestSerializeTypeWith();
+TestSerializeWith();
+TestTryDeserializeFrom();
+TestTryMakeReferenceToFollowsReference();
+TestTryMakeReferenceToUpdatesReference();
+]]></ST>
+    </Implementation>
+    <Method Name="TestAddress" Id="{ebdff122-b480-4816-89cb-ba6747acb80c}">
+      <Declaration><![CDATA[METHOD PUBLIC TestAddress
+VAR
+    _type : _ETcVnSkeletonOutputMode(ETcVnSkeletonOutputMode.TCVN_SOM_ALL);
+    notExpected : PVOID := 0;
+    actual : PVOID;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestAddress');
+
+actual := _type.Address;
+
+AssertFalse(
+    Condition := (notExpected = actual),
+    Message := 'Type did not return a valid address.'
+);
+
+TEST_FINISHED();
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestClearReference" Id="{7e47b2a5-9a5e-4f54-8b9d-2b0f3b8ee145}">
+      <Declaration><![CDATA[METHOD PUBLIC TestClearReference
+VAR
+    _type : _ETcVnSkeletonOutputMode(ETcVnSkeletonOutputMode.TCVN_SOM_ALL);
+	target : ETcVnSkeletonOutputMode := ETcVnSkeletonOutputMode.TCVN_SOM_ALL;
+    expected : ETcVnSkeletonOutputMode := ETcVnSkeletonOutputMode.TCVN_SOM_ALL;
+    actual : ETcVnSkeletonOutputMode;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestClearReference');
+
+_type.MakeReferenceTo(target);
+_type.ClearReference();
+target := ETcVnSkeletonOutputMode.TCVN_SOM_MAIN_LINE;
+
+actual := _type.Value;
+
+AssertEquals(
+    Expected := expected,
+    Actual := actual,
+    Message := 'Value continued to follow target.'
+);
+
+TEST_FINISHED();
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestClone" Id="{456d26e7-2dbc-4008-96bc-ee2d18d6dd20}">
+      <Declaration><![CDATA[METHOD PUBLIC TestClone
+VAR
+    _type : _ETcVnSkeletonOutputMode(ETcVnSkeletonOutputMode.TCVN_SOM_ALL);
+	clone : I_Datatype;
+	isValidClone : BOOL;
+	compareResult : DINT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestClone');
+
+clone := _type.Clone();
+
+isValidClone := clone <> 0;
+
+IF isValidClone THEN
+	compareResult := memcmp(_type.Address, clone.Address, clone.Size);
+END_IF
+
+AssertTrue(
+	Condition := isValidClone,
+	Message := 'Clone did not produce a clone'
+);
+
+AssertEquals_DINT(
+	Expected := 0,
+    Actual := compareResult,
+    Message := 'Clone did not return a valid clone.'
+);
+
+clone.Dispose();
+
+TEST_FINISHED();
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestIdentifierReturnsExpected" Id="{2a31447c-7078-441c-b4e6-6c0d2682370a}">
+      <Declaration><![CDATA[METHOD PUBLIC TestIdentifierReturnsExpected
+VAR
+    _type : _ETcVnSkeletonOutputMode(ETcVnSkeletonOutputMode.TCVN_SOM_ALL);
+    expected : STRING := 'ETcVnSkeletonOutputMode';
+    actual : STRING;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestIdentifierReturnsExpected');
+
+actual := _type.Identifier;
+
+AssertEquals_STRING(
+    Expected := expected,
+    Actual := actual,
+    Message := 'Type did not return correct iec type.'
+);
+
+TEST_FINISHED();
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestMakeReferenceToFollowsReference" Id="{e00d295d-b74b-4926-ba12-ce29f8bcdf0f}">
+      <Declaration><![CDATA[METHOD PUBLIC TestMakeReferenceToFollowsReference
+VAR
+    _type : _ETcVnSkeletonOutputMode(ETcVnSkeletonOutputMode.TCVN_SOM_ALL);
+	target : ETcVnSkeletonOutputMode := ETcVnSkeletonOutputMode.TCVN_SOM_ALL;
+    expected : ETcVnSkeletonOutputMode := ETcVnSkeletonOutputMode.TCVN_SOM_MAIN_LINE;
+    actual : ETcVnSkeletonOutputMode;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestMakeReferenceToFollowsReference');
+
+_type.MakeReferenceTo(target);
+target := ETcVnSkeletonOutputMode.TCVN_SOM_MAIN_LINE;
+
+actual := _type.Value;
+
+AssertEquals(
+    Expected := expected,
+    Actual := actual,
+    Message := 'Value did not follow target change.'
+);
+
+TEST_FINISHED();
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestMakeReferenceToUpdatesReference" Id="{ba4a4e87-3437-4dd8-bbc5-b3636720cad7}">
+      <Declaration><![CDATA[METHOD PUBLIC TestMakeReferenceToUpdatesReference
+VAR
+    _type : _ETcVnSkeletonOutputMode(ETcVnSkeletonOutputMode.TCVN_SOM_ALL);
+	target : ETcVnSkeletonOutputMode := ETcVnSkeletonOutputMode.TCVN_SOM_ALL;
+    expected : ETcVnSkeletonOutputMode := ETcVnSkeletonOutputMode.TCVN_SOM_MAIN_LINE;
+    actual : ETcVnSkeletonOutputMode;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestMakeReferenceToUpdatesReference');
+
+_type.MakeReferenceTo(target);
+_type.Value := ETcVnSkeletonOutputMode.TCVN_SOM_MAIN_LINE;
+
+actual := target;
+
+AssertEquals(
+    Expected := expected,
+    Actual := actual,
+    Message := 'Value did not update target.'
+);
+
+TEST_FINISHED();
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestSerializeTypeWith" Id="{54e59dcb-5301-49d3-92c9-88d5ea1a9e03}">
+      <Declaration><![CDATA[METHOD PUBLIC TestSerializeTypeWith
+VAR
+    _type : _ETcVnSkeletonOutputMode(ETcVnSkeletonOutputMode.TCVN_SOM_ALL);
+    serializer : JsonSerializer;
+    expected : STRING(500) := '{"typeName":"ENUM","identifier":"ETcVnSkeletonOutputMode","enumerations":["TCVN_SOM_ALL","TCVN_SOM_MAIN_LINE","TCVN_SOM_MAIN_RING_OR_LINE"],"baseType":{"typeName":"UDINT","minValue":0,"maxValue":4294967295,"isSigned":false,"isFloat":false}}'; 
+    actual : STRING(500);
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestSerializeTypeWith');
+
+serializer.Reset();
+_type.SerializeTypeWith(serializer);
+serializer.TryGetSerializedData(ADR(actual), SIZEOF(actual));
+
+AssertEquals_STRING(
+    Expected := expected,
+    Actual := actual,
+    Message := 'Serialization of type did not return correct string.'
+);
+
+TEST_FINISHED();
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestSerializeWith" Id="{df63fc6f-be8d-4c2d-a2c8-fb4995d67482}">
+      <Declaration><![CDATA[METHOD PUBLIC TestSerializeWith
+VAR
+    _type : _ETcVnSkeletonOutputMode(ETcVnSkeletonOutputMode.TCVN_SOM_ALL);
+    serializer : JsonSerializer;
+    expected : STRING := '"TCVN_SOM_ALL"';
+    actual : STRING(500);
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestSerializeWith');
+
+serializer.Reset();
+_type.SerializeWith(serializer);
+serializer.TryGetSerializedData(ADR(actual), SIZEOF(actual));
+
+AssertEquals_STRING(
+    Expected := expected,
+    Actual := actual,
+    Message := 'Serialization of type data did not return correct string.'
+);
+
+TEST_FINISHED();
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestSize" Id="{2e5af7a0-3e9d-4301-8d85-8c24f2b22b2a}">
+      <Declaration><![CDATA[METHOD PUBLIC TestSize
+VAR
+    _type : _ETcVnSkeletonOutputMode(ETcVnSkeletonOutputMode.TCVN_SOM_ALL);
+    expected : UDINT := SIZEOF(ETcVnSkeletonOutputMode);
+    actual : UDINT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestSize');
+
+actual := _type.Size;
+
+AssertEquals_UDINT(
+    Expected := Expected,
+    Actual := actual,
+    Message := 'Type did not return the correct size.'
+);
+
+TEST_FINISHED();
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestTryDeserializeFrom" Id="{d7f7ebaa-462f-4891-9ed9-5055b1c7ddff}">
+      <Declaration><![CDATA[METHOD PUBLIC TestTryDeserializeFrom
+VAR
+    deserializer : JsonDeserializer;
+    feedback : DeserializerFeedback;
+    json : STRING := '"TCVN_SOM_ALL"';
+    _type : _ETcVnSkeletonOutputMode(ETcVnSkeletonOutputMode.TCVN_SOM_ALL);
+    expected : ETcVnSkeletonOutputMode := ETcVnSkeletonOutputMode.TCVN_SOM_ALL;
+    actual : ETcVnSkeletonOutputMode;
+ END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestTryDeserializeFrom');
+
+deserializer.Reset();
+deserializer.TryLoad(json);
+_type.TryDeserializeFrom(Deserializer, Feedback);
+
+actual := _type.Value;
+
+AssertEquals(
+    Expected := expected,
+    Actual := actual,
+    Message := 'Type did not deserialize correctly.'
+);
+
+TEST_FINISHED();
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestTryMakeReferenceToFollowsReference" Id="{becfb886-929e-4b8a-bbf0-3d87530fb961}">
+      <Declaration><![CDATA[METHOD PUBLIC TestTryMakeReferenceToFollowsReference
+VAR
+    _type : _ETcVnSkeletonOutputMode(ETcVnSkeletonOutputMode.TCVN_SOM_ALL);
+	target : _ETcVnSkeletonOutputMode(ETcVnSkeletonOutputMode.TCVN_SOM_ALL);
+    expected : ETcVnSkeletonOutputMode := ETcVnSkeletonOutputMode.TCVN_SOM_MAIN_LINE;
+    actual : ETcVnSkeletonOutputMode;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestTryMakeReferenceToFollowsReference');
+
+_type.TryMakeReferenceTo(target);
+target.Value := ETcVnSkeletonOutputMode.TCVN_SOM_MAIN_LINE;
+
+actual := _type.Value;
+
+AssertEquals(
+    Expected := expected,
+    Actual := actual,
+    Message := 'Value did not follow target change.'
+);
+
+TEST_FINISHED();
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestTryMakeReferenceToUpdatesReference" Id="{16b06877-b7c2-4949-8248-8dbff3050194}">
+      <Declaration><![CDATA[METHOD PUBLIC TestTryMakeReferenceToUpdatesReference
+VAR
+    _type : _ETcVnSkeletonOutputMode(ETcVnSkeletonOutputMode.TCVN_SOM_ALL);
+	target : _ETcVnSkeletonOutputMode(ETcVnSkeletonOutputMode.TCVN_SOM_ALL);
+    expected : ETcVnSkeletonOutputMode := ETcVnSkeletonOutputMode.TCVN_SOM_MAIN_LINE;
+    actual : ETcVnSkeletonOutputMode;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestTryMakeReferenceToUpdatesReference');
+
+_type.TryMakeReferenceTo(target);
+_type.Value := ETcVnSkeletonOutputMode.TCVN_SOM_MAIN_LINE;
+
+actual := target.Value;
+
+AssertEquals(
+    Expected := expected,
+    Actual := actual,
+    Message := 'Value did not update target.'
+);
+
+TEST_FINISHED();
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestTypeNameReturnsExpected" Id="{f7e4c072-3816-4a11-8602-fba8268921a4}">
+      <Declaration><![CDATA[METHOD PUBLIC TestTypeNameReturnsExpected
+VAR
+    _type : _ETcVnSkeletonOutputMode(ETcVnSkeletonOutputMode.TCVN_SOM_ALL);
+    expected : STRING := 'ENUM';
+    actual : STRING;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestTypeNameReturnsExpected');
+
+actual := _type.TypeName;
+
+AssertEquals_STRING(
+    Expected := expected,
+    Actual := actual,
+    Message := 'Type did not return correct iec type.'
+);
+
+TEST_FINISHED();
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestValueReturnsExpectedAfterChange" Id="{1248c1fd-15e7-4b8b-9909-d5ce3ecd2b93}">
+      <Declaration><![CDATA[METHOD PUBLIC TestValueReturnsExpectedAfterChange
+VAR
+    _type : _ETcVnSkeletonOutputMode(ETcVnSkeletonOutputMode.TCVN_SOM_ALL);
+    expected : ETcVnSkeletonOutputMode := ETcVnSkeletonOutputMode.TCVN_SOM_MAIN_LINE;
+    actual : ETcVnSkeletonOutputMode;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestValueReturnsExpectedAfterChange');
+
+_type.Value := ETcVnSkeletonOutputMode.TCVN_SOM_MAIN_LINE;
+
+actual := _type.Value;
+
+AssertEquals(
+    Expected := expected,
+    Actual := actual,
+    Message := 'Expected value not returned after change.'
+);
+
+TEST_FINISHED();
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestValueReturnsExpectedAfterInit" Id="{c4d50250-17a2-454e-8b27-341111e8782d}">
+      <Declaration><![CDATA[METHOD PUBLIC TestValueReturnsExpectedAfterInit
+VAR
+    _type : _ETcVnSkeletonOutputMode(ETcVnSkeletonOutputMode.TCVN_SOM_ALL);
+    expected : ETcVnSkeletonOutputMode := ETcVnSkeletonOutputMode.TCVN_SOM_ALL;
+    actual : ETcVnSkeletonOutputMode;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestValueReturnsExpectedAfterInit');
+
+actual := _type.Value;
+
+AssertEquals(
+    Expected := expected,
+    Actual := actual,
+    Message := 'Expected value not returned after Init.'
+);
+
+TEST_FINISHED();
+]]></ST>
+      </Implementation>
+    </Method>
+  </POU>
+</TcPlcObject>

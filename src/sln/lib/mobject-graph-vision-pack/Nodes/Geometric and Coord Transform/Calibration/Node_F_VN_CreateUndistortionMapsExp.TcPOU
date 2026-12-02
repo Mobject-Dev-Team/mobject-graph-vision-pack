@@ -1,0 +1,93 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.18">
+  <POU Name="Node_F_VN_CreateUndistortionMapsExp" Id="{1af1a750-2928-4d02-a3b1-07b38e0f7b40}" SpecialFunc="None">
+    <Declaration><![CDATA[{attribute 'linkalways'}
+{attribute 'no_explicit_call' := 'This FB is a CLASS and must be accessed using methods or properties'}
+{attribute 'enable_dynamic_creation'}
+FUNCTION_BLOCK Node_F_VN_CreateUndistortionMapsExp EXTENDS VisionNode
+VAR
+    aCameraMatrix : _TcVnMatrix3x3_LREAL;
+    aDistortionCoefficients : _TcVnArray8_LREAL;
+    nImageWidth : _UDINT(0);
+    nImageHeight : _UDINT(0);
+    aNewCameraMatrix : _TcVnMatrix3x3_LREAL;
+    eDestMap1Type : _ETcVnElementType(ETcVnElementType.TCVN_ET_INT);
+    nDestMap1Channels : _UINT(2);
+    ipDestMap1 : _ITcVnImage;
+    ipDestMap2 : _ITcVnImage;
+    hrPrev : _HRESULT(S_OK);
+    hresult : _HRESULT(S_OK);
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[]]></ST>
+    </Implementation>
+    <Folder Name="Constructor" Id="{20c7af8b-3c2b-43e0-bceb-eff5d1b6e33d}" />
+    <Method Name="Clone" Id="{7f504dee-145b-4bb4-a9a0-525d4aab2b4a}">
+      <Declaration><![CDATA[METHOD PUBLIC Clone : I_Node
+VAR
+	pNode : POINTER TO Node_F_VN_CreateUndistortionMapsExp;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[pNode := __NEW(Node_F_VN_CreateUndistortionMapsExp);
+Clone := pNode^;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="FB_init" Id="{424e6df9-d0f3-4250-8521-51f5a27b32ec}" FolderPath="Constructor\">
+      <Declaration><![CDATA[METHOD FB_init : BOOL
+VAR_INPUT
+	bInitRetains : BOOL; // if TRUE, the retain variables are initialized (warm start / cold start)
+	bInCopyCode : BOOL;  // if TRUE, the instance afterwards gets moved into the copy code (online change)
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[AddInput('aCameraMatrix', aCameraMatrix);
+AddInput('aDistortionCoefficients', aDistortionCoefficients);
+AddInput('nImageWidth', nImageWidth);
+AddInput('nImageHeight', nImageHeight);
+AddInput('aNewCameraMatrix', aNewCameraMatrix);
+AddParameter('eDestMap1Type', eDestMap1Type);
+AddParameter('nDestMap1Channels', nDestMap1Channels);
+AddInput('hrPrev', hrPrev);
+AddOutput('ipDestMap1', ipDestMap1);
+AddOutput('ipDestMap2', ipDestMap2);
+AddOutput('hresult', hresult);
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="OnExecute" Id="{5ed8e534-1ede-4212-8947-61ca562d6bff}">
+      <Declaration><![CDATA[METHOD PROTECTED OnExecute
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[hresult.Value := F_VN_CreateUndistortionMapsExp(
+	aCameraMatrix := aCameraMatrix.Value,
+	aDistortionCoefficients := aDistortionCoefficients.Value,
+	nImageWidth := nImageWidth.Value,
+	nImageHeight := nImageHeight.Value,
+	ipDestMap1 := ipDestMap1.Value,
+	ipDestMap2 := ipDestMap2.Value,
+	aNewCameraMatrix := aNewCameraMatrix.Value,
+	eDestMap1Type := eDestMap1Type.Value,
+	nDestMap1Channels := nDestMap1Channels.Value,
+	hrPrev := hrPrev.Value);
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="PreExecutionCheck" Id="{284eea35-72c6-41d0-b445-d9eca6f31913}">
+      <Declaration><![CDATA[METHOD PUBLIC PreExecutionCheck
+VAR_INPUT
+	Check : I_PreExecutionChecks;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[Check.IsTrue(nImageWidth.Value > 0, 'nImageWidth must be greater than 0');
+Check.IsTrue(nImageHeight.Value > 0, 'nImageHeight must be greater than 0');
+// as remap maps: INT with 2 channels (fixed point, map 2 holds the fractions), or REAL with 1 channel (separate x and y maps) or 2 channels (map 2 unused)
+Check.IsTrue(
+	(eDestMap1Type.Value = ETcVnElementType.TCVN_ET_INT AND nDestMap1Channels.Value = 2) OR
+	(eDestMap1Type.Value = ETcVnElementType.TCVN_ET_REAL AND (nDestMap1Channels.Value = 1 OR nDestMap1Channels.Value = 2)),
+	'eDestMap1Type and nDestMap1Channels must be INT with 2 channels, or REAL with 1 or 2 channels');
+]]></ST>
+      </Implementation>
+    </Method>
+  </POU>
+</TcPlcObject>
