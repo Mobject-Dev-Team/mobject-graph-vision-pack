@@ -1146,10 +1146,12 @@ VAR
     
     // Neural Network
     node_F_VN_ConvertDataLayout : Node_F_VN_ConvertDataLayout;
-    //node_F_VN_ExecuteNeuralNetwork : Node_F_VN_ExecuteNeuralNetwork;
-    //node_F_VN_ExecuteNeuralNetwork_MultiLayerOutput : Node_F_VN_ExecuteNeuralNetwork_MultiLayerOutput;
-    //node_F_VN_ExecuteNeuralNetwork_SingleLayerOutput : Node_F_VN_ExecuteNeuralNetwork_SingleLayerOutput;
-    //node_F_VN_GetNeuralNetworkLayerNames : Node_F_VN_GetNeuralNetworkLayerNames;
+    node_F_VN_ExecuteNeuralNetwork : Node_F_VN_ExecuteNeuralNetwork;
+    node_F_VN_ExecuteNeuralNetwork_SO : Node_F_VN_ExecuteNeuralNetwork_SO;
+    node_F_VN_ExecuteNeuralNetwork_MO : Node_F_VN_ExecuteNeuralNetwork_MO;
+    // _SingleLayerOutput / _MultiLayerOutput are deprecated in Tc3_Vision in favour of _SO / _MO
+    node_F_VN_GetNeuralNetworkLayerNames : Node_F_VN_GetNeuralNetworkLayerNames;
+    node_F_VN_GetNeuralNetworkLayerNamesExp : Node_F_VN_GetNeuralNetworkLayerNamesExp;
     node_F_VN_NonMaxSuppression : Node_F_VN_NonMaxSuppression;
     node_F_VN_NonMaxSuppressionExp : Node_F_VN_NonMaxSuppressionExp;
 	node_F_VN_Reduce : Node_F_VN_Reduce;
@@ -2310,10 +2312,11 @@ NodeFactory.AddNodeAsPrototype('Vision/Texture Analysis/F_VN_HaralickFeatures', 
 
 // Neural Network
 NodeFactory.AddNodeAsPrototype('Vision/Neural Network/F_VN_ConvertDataLayout', node_F_VN_ConvertDataLayout);
-//NodeFactory.AddNodeAsPrototype('Vision/Neural Network/F_VN_ExecuteNeuralNetwork', node_F_VN_ExecuteNeuralNetwork);
-//NodeFactory.AddNodeAsPrototype('Vision/Neural Network/F_VN_ExecuteNeuralNetwork_MultiLayerOutput', node_F_VN_ExecuteNeuralNetwork_MultiLayerOutput);
-//NodeFactory.AddNodeAsPrototype('Vision/Neural Network/F_VN_ExecuteNeuralNetwork_SingleLayerOutput', node_F_VN_ExecuteNeuralNetwork_SingleLayerOutput);
-//NodeFactory.AddNodeAsPrototype('Vision/Neural Network/F_VN_GetNeuralNetworkLayerNames', node_F_VN_GetNeuralNetworkLayerNames);
+NodeFactory.AddNodeAsPrototype('Vision/Neural Network/F_VN_ExecuteNeuralNetwork', node_F_VN_ExecuteNeuralNetwork);
+NodeFactory.AddNodeAsPrototype('Vision/Neural Network/F_VN_ExecuteNeuralNetwork_SO', node_F_VN_ExecuteNeuralNetwork_SO);
+NodeFactory.AddNodeAsPrototype('Vision/Neural Network/F_VN_ExecuteNeuralNetwork_MO', node_F_VN_ExecuteNeuralNetwork_MO);
+NodeFactory.AddNodeAsPrototype('Vision/Neural Network/F_VN_GetNeuralNetworkLayerNames', node_F_VN_GetNeuralNetworkLayerNames);
+NodeFactory.AddNodeAsPrototype('Vision/Neural Network/F_VN_GetNeuralNetworkLayerNamesExp', node_F_VN_GetNeuralNetworkLayerNamesExp);
 NodeFactory.AddNodeAsPrototype('Vision/Neural Network/F_VN_NonMaxSuppression', node_F_VN_NonMaxSuppression);
 NodeFactory.AddNodeAsPrototype('Vision/Neural Network/F_VN_NonMaxSuppressionExp', node_F_VN_NonMaxSuppressionExp);
 NodeFactory.AddNodeAsPrototype('Vision/Neural Network/F_VN_Reduce', node_F_VN_Reduce);
