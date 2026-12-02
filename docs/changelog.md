@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.16.3-beta — mobject-graph 0.20.1
+
+- references mobject-graph v0.20.1 (node and graph cycle times from the CPU counter; on UmRT DC time stands still within a cycle, so every `lastCycleTimeInNs` was 0) and mobject-graph-plc-pack v0.21.1, which moves to the same mobject-graph. No node changes. libTest moves with it.
+
 ## v0.16.2-beta — show a loaded neural network on a Display node
 
 - fixed: a Display/ITcVnNeuralNetwork node always sent `null`, even with a model loaded, so 0.16.1's description never reached the editor. The Display node serializes its own copy, made with `TryCopyContentFrom`, and `_ITcVnNeuralNetwork.TryCopyContentFrom` did nothing. It now shares the model instead of copying it: it takes a `TcAddRef` and releases the model it held before. An unchanged model returns early, since Display copies every cycle.
