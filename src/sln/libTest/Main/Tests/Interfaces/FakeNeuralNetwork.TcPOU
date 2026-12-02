@@ -6,6 +6,7 @@
 // Only the ITcUnknown methods do anything. Never pass it to a Tc3_Vision function: those expect
 // Beckhoff's own class behind the interface.
 // refCount starts at 1: the reference the test itself holds.
+{attribute 'c++_compatible'}
 FUNCTION_BLOCK FakeNeuralNetwork IMPLEMENTS ITcVnNeuralNetwork
 VAR
 	refCount : UDINT := 1;
@@ -32,7 +33,10 @@ END_VAR
       </Get>
     </Property>
     <Method Name="TcAddRef" Id="{e8f5f91f-4a4f-4e87-bde7-adf9c25b783e}">
-      <Declaration><![CDATA[METHOD TcAddRef : UDINT]]></Declaration>
+      <Declaration><![CDATA[{attribute 'c++_compatible'}
+{attribute 'minimal_input_size' := '4'}
+{attribute 'pack_mode' := '4'}
+METHOD TcAddRef : UDINT]]></Declaration>
       <Implementation>
         <ST><![CDATA[addRefs := addRefs + 1;
 refCount := refCount + 1;
@@ -40,7 +44,10 @@ TcAddRef := refCount;]]></ST>
       </Implementation>
     </Method>
     <Method Name="TcRelease" Id="{4dc567e0-976c-44b8-a6d7-d6217830486c}">
-      <Declaration><![CDATA[METHOD TcRelease : UDINT]]></Declaration>
+      <Declaration><![CDATA[{attribute 'c++_compatible'}
+{attribute 'minimal_input_size' := '4'}
+{attribute 'pack_mode' := '4'}
+METHOD TcRelease : UDINT]]></Declaration>
       <Implementation>
         <ST><![CDATA[releases := releases + 1;
 IF refCount > 0 THEN
@@ -50,7 +57,10 @@ TcRelease := refCount; // never freed: it lives in the test method]]></ST>
       </Implementation>
     </Method>
     <Method Name="TcQueryInterface" Id="{6c20aa17-1684-49dd-b709-f57ea651594c}">
-      <Declaration><![CDATA[METHOD TcQueryInterface : HRESULT
+      <Declaration><![CDATA[{attribute 'c++_compatible'}
+{attribute 'minimal_input_size' := '4'}
+{attribute 'pack_mode' := '4'}
+METHOD TcQueryInterface : HRESULT
 VAR_INPUT
 	iid : REFERENCE TO IID;
 	pipItf : POINTER TO PVOID;
@@ -63,7 +73,10 @@ TcQueryInterface := E_NOINTERFACE_;]]></ST>
       </Implementation>
     </Method>
     <Method Name="GetTypeGuid" Id="{a01f68d5-7110-401c-b84e-29770f123df9}">
-      <Declaration><![CDATA[METHOD GetTypeGuid : HRESULT
+      <Declaration><![CDATA[{attribute 'c++_compatible'}
+{attribute 'minimal_input_size' := '4'}
+{attribute 'pack_mode' := '4'}
+METHOD GetTypeGuid : HRESULT
 VAR_INPUT
 	nTypeGuid : REFERENCE TO GUID;
 END_VAR]]></Declaration>
@@ -72,9 +85,14 @@ END_VAR]]></Declaration>
       </Implementation>
     </Method>
     <Method Name="GetTypeName" Id="{0137ee27-5b88-446d-8adc-0ce39a9db78d}">
-      <Declaration><![CDATA[METHOD GetTypeName : HRESULT
+      <Declaration><![CDATA[{attribute 'c++_compatible'}
+{attribute 'minimal_input_size' := '4'}
+{attribute 'pack_mode' := '4'}
+METHOD GetTypeName : HRESULT
+VAR_IN_OUT CONSTANT
+	sTypeName : STRING;
+END_VAR
 VAR_INPUT
-	sTypeName : REFERENCE TO STRING;
 	nMaxLen : UINT;
 END_VAR]]></Declaration>
       <Implementation>
@@ -82,7 +100,10 @@ END_VAR]]></Declaration>
       </Implementation>
     </Method>
     <Method Name="Execute" Id="{c898f23b-e0be-440f-8bdb-98d41f4b818a}">
-      <Declaration><![CDATA[METHOD Execute : HRESULT
+      <Declaration><![CDATA[{attribute 'c++_compatible'}
+{attribute 'minimal_input_size' := '4'}
+{attribute 'pack_mode' := '4'}
+METHOD Execute : HRESULT
 VAR_INPUT
 	ipSrcImage : ITcVnImage;
 	pipDestImage : POINTER TO ITcVnImage;
@@ -92,10 +113,15 @@ END_VAR]]></Declaration>
       </Implementation>
     </Method>
     <Method Name="Execute_SingleLayerOutput" Id="{fbc551b8-7e02-4c9c-9bb2-e994c74ecf33}">
-      <Declaration><![CDATA[METHOD Execute_SingleLayerOutput : HRESULT
+      <Declaration><![CDATA[{attribute 'c++_compatible'}
+{attribute 'minimal_input_size' := '4'}
+{attribute 'pack_mode' := '4'}
+METHOD Execute_SingleLayerOutput : HRESULT
 VAR_INPUT
 	ipSrcImage : ITcVnImage;
 	pipDestImage : POINTER TO ITcVnImage;
+END_VAR
+VAR_IN_OUT CONSTANT
 	sLayerName : STRING;
 END_VAR]]></Declaration>
       <Implementation>
@@ -103,7 +129,10 @@ END_VAR]]></Declaration>
       </Implementation>
     </Method>
     <Method Name="Execute_MultiLayerOutput" Id="{8bf11bcf-5e7d-41b6-8234-c17005608bbb}">
-      <Declaration><![CDATA[METHOD Execute_MultiLayerOutput : HRESULT
+      <Declaration><![CDATA[{attribute 'c++_compatible'}
+{attribute 'minimal_input_size' := '4'}
+{attribute 'pack_mode' := '4'}
+METHOD Execute_MultiLayerOutput : HRESULT
 VAR_INPUT
 	ipSrcImage : ITcVnImage;
 	pipDestImages : POINTER TO ITcVnContainer;
@@ -114,7 +143,10 @@ END_VAR]]></Declaration>
       </Implementation>
     </Method>
     <Method Name="GetLayerNames" Id="{c521a68b-7bb0-42ae-ad69-3f2910b329d4}">
-      <Declaration><![CDATA[METHOD GetLayerNames : HRESULT
+      <Declaration><![CDATA[{attribute 'c++_compatible'}
+{attribute 'minimal_input_size' := '4'}
+{attribute 'pack_mode' := '4'}
+METHOD GetLayerNames : HRESULT
 VAR_INPUT
 	pipLayerNames : POINTER TO ITcVnContainer;
 	bOnlyOutputs : BOOL;

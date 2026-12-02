@@ -146,8 +146,8 @@ AssertEquals_UDINT(Expected := 1, Actual := fakeB.Count, Message := 'an unloaded
 AssertFalse(Condition := pDisplay^.IsValid, Message := 'the copy should be empty after copying an empty model');
 
 __DELETE(pDisplay);
-AssertEquals_UDINT(Expected := 1, Actual := fakeA.Count, Message := 'model A should be back to the test''s own reference');
-AssertEquals_UDINT(Expected := 1, Actual := fakeB.Count, Message := 'model B should be back to the test''s own reference');
+AssertEquals_UDINT(Expected := 1, Actual := fakeA.Count, Message := 'model A should be back to the test$'s own reference');
+AssertEquals_UDINT(Expected := 1, Actual := fakeB.Count, Message := 'model B should be back to the test$'s own reference');
 
 sourceA.ClearReference();
 sourceB.ClearReference();
