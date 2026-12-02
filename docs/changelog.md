@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.16.1-beta — describe a loaded neural network
+
+- `_ITcVnNeuralNetwork.SerializeWith` now describes the model so a Display node can show it, instead of always sending `null`:
+  - no model: `null`, as before.
+  - loaded: `{"loaded":true,"type":"<GetTypeName>","inputs":[{"name":"..."}],"outputs":[{"name":"..."}]}`, plus `"truncated":true` when a name list is longer than 255 characters.
+  - names come from `F_VN_GetNeuralNetworkLayerNamesExp_String` (inputs, then unconnected outputs). Tc3_Vision 5.11 has no API for layer shapes or element types, so there are none.
+  - the description is worked out once per model and cached, because Display serializes every cycle. If a call fails (no licence, for instance), that list is empty and the model still shows as loaded.
+- libTest references 0.16.1 and adds `TestSerializeWith_Empty` to `_ITcVnNeuralNetwork_TestSuite`. Describing a real model needs an ONNX file and the licence, so that isn't covered here.
+
 ## v0.16.0-beta — neural network nodes
 
 - new datatype `ITcVnNeuralNetwork` (`_ITcVnNeuralNetwork`), so a loaded model can travel along a link. Nothing in this library produces one: the loader, `LoadNeuralNetwork_FromResource`, lives in cloud-vision-toolkit's Main and outputs this type. Like the other interface types, it isn't serialized.
