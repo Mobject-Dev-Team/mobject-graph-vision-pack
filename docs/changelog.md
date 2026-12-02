@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.14.0-beta — mobject-graph 0.20.0
+
+- rebuilt against mobject-graph 0.20.0 (async nodes) and mobject-graph-plc-pack 0.21.0. No node changes.
+- libTest references vision pack 0.14.0 and mobject-graph 0.20.0.
+
 ## v0.13.2-beta — flat matrix values
 
 - TcVnMatrix3x3_LREAL and TcVnMatrix2x3_LREAL (and their `ARRAY [0..2, 0..2]` / `ARRAY [0..1, 0..2] OF LREAL` bases) now accept a flat row-major list such as `[1,2,3,4,5,6,7,8,9]` as well as nested rows `[[1,2,3],[4,5,6],[7,8,9]]`. A flat value used to be skipped without an error, so the matrix silently stayed all zeros. The first element decides the form; a value that mixes flat and nested elements now fails to deserialize.
