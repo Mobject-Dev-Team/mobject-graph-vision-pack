@@ -1,0 +1,221 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
+  <POU Name="_ITcVnNeuralNetwork" Id="{e88bafb9-1b2e-40d3-ac55-e2d595e3f40f}" SpecialFunc="None">
+    <Declaration><![CDATA[{attribute 'linkalways'} 
+{attribute 'no_explicit_call' := 'This FB is a CLASS and must be accessed using methods or properties'}
+{attribute 'enable_dynamic_creation'}
+FUNCTION_BLOCK _ITcVnNeuralNetwork EXTENDS InterfaceDatatypeBase IMPLEMENTS I_InterfaceDatatype_ITcVnNeuralNetwork
+VAR
+	localData : ITcVnNeuralNetwork;
+	activeData : REFERENCE TO ITcVnNeuralNetwork REF= localData;
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[]]></ST>
+    </Implementation>
+    <Folder Name="Core" Id="{02d77fc2-11fe-4766-b82c-f21b5852dbc7}" />
+    <Folder Name="Customize" Id="{2e040416-02ce-4231-bf6f-54033783aa74}">
+      <Folder Name="Destructor" Id="{a8718aad-163c-4a85-aef9-436707beaf45}" />
+      <Folder Name="Private" Id="{389222e5-6e27-44c2-91c8-5cef9b629576}" />
+    </Folder>
+    <Property Name="Address" Id="{13e4fe44-4d01-4099-9b0d-59bfd37d573b}" FolderPath="Core\">
+      <Declaration><![CDATA[PROPERTY PUBLIC Address : PVOID]]></Declaration>
+      <Get Name="Get" Id="{edb9299e-ae61-448e-aafb-4a34e4ad66de}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[Address := ADR(activeData);]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
+    <Method Name="ClearReference" Id="{372e9e4b-c152-4abd-a9cc-2d132b28d7e2}" FolderPath="Core\">
+      <Declaration><![CDATA[METHOD PUBLIC ClearReference
+VAR_INPUT
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[activeData REF= localData;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="Clone" Id="{bb7d0cb3-0b97-4bd5-a77e-4f86e56fd1f1}" FolderPath="Customize\">
+      <Declaration><![CDATA[METHOD PUBLIC Clone : I_Datatype
+VAR
+    pClone : POINTER TO _ITcVnNeuralNetwork;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[pClone := __NEW(_ITcVnNeuralNetwork);
+Clone := pClone^;
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="FB_exit" Id="{16eec43c-2ee6-45d4-9e22-7bb49d933c30}" FolderPath="Customize\Destructor\">
+      <Declaration><![CDATA[METHOD FB_exit : BOOL
+VAR_INPUT
+	bInCopyCode : BOOL; // if TRUE, the exit method is called for exiting an instance that is copied afterwards (online change).
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[IF bInCopyCode THEN
+	RETURN;
+END_IF
+
+TryTcReleaseLocal();]]></ST>
+      </Implementation>
+    </Method>
+    <Property Name="Identifier" Id="{e3e085af-3f0c-43aa-ae2b-0aec528a0920}" FolderPath="Customize\">
+      <Declaration><![CDATA[PROPERTY PUBLIC Identifier : T_MAXSTRING]]></Declaration>
+      <Get Name="Get" Id="{8ba8af07-3d7f-4c2a-8acb-fb2358498e16}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[Identifier := 'ITcVnNeuralNetwork';]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
+    <Property Name="IsValid" Id="{af315af8-aeb6-4916-a8db-ae51062e1b4d}">
+      <Declaration><![CDATA[PROPERTY PUBLIC IsValid : BOOL]]></Declaration>
+      <Get Name="Get" Id="{2b25cb62-7a77-4aed-8fb8-3cf73ac244b0}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[IsValid := activeData <> 0;]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
+    <Method Name="MakeReferenceTo" Id="{d4875bb0-8b04-40ac-995d-a9e967a11591}" FolderPath="Customize\">
+      <Declaration><![CDATA[METHOD PUBLIC MakeReferenceTo
+VAR_INPUT
+	ReferenceTarget : REFERENCE TO ITcVnNeuralNetwork;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[activeData REF= ReferenceTarget;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="SerializeWith" Id="{3e2afce8-0701-4a2c-a719-65de8ef1a26e}" FolderPath="Customize\">
+      <Declaration><![CDATA[METHOD PUBLIC SerializeWith
+VAR_INPUT
+	Serializer : I_Serializer;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[// not possible to serialize the data.
+Serializer.AddNull();]]></ST>
+      </Implementation>
+    </Method>
+    <Property Name="Size" Id="{f703afba-8744-443f-a99e-2505bcd13bff}" FolderPath="Core\">
+      <Declaration><![CDATA[PROPERTY PUBLIC Size : UDINT]]></Declaration>
+      <Get Name="Get" Id="{5c57443c-9553-4cf7-bf57-4318980c754d}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[Size := SIZEOF(activeData);]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
+    <Method Name="TryCopyContentFrom" Id="{8e7337f9-3eee-42ea-9bd0-dfe968f97fc6}">
+      <Declaration><![CDATA[METHOD PUBLIC TryCopyContentFrom : BOOL
+VAR_INPUT
+	Source : I_InterfaceDatatype;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[// not possible to copy the data, so this will always fail]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TryDeserializeFrom" Id="{5570f6b1-f1f9-4e7a-88b7-69992be24d59}">
+      <Declaration><![CDATA[METHOD TryDeserializeFrom : BOOL
+VAR_INPUT
+	Deserializer : I_Deserializer;
+	Feedback : I_DeserializerFeedback;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[// not possible to deserialize from data.
+TryDeserializeFrom := TRUE;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TryMakeReferenceTo" Id="{52472232-388a-47f8-a657-9941fd5e7000}" FolderPath="Customize\">
+      <Declaration><![CDATA[METHOD TryMakeReferenceTo : BOOL
+VAR_INPUT
+	Target : I_Datatype;
+END_VAR
+VAR
+	pTargetData : POINTER TO ITcVnNeuralNetwork;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[IF NOT IsEquivalentTo(Target) THEN
+	RETURN;
+END_IF
+
+pTargetData := Target.Address;
+activeData REF= pTargetData^;
+TryMakeReferenceTo := TRUE;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TryTcAddRef" Id="{caf341e3-05d4-47b0-b10c-4f2d9d43b631}">
+      <Declaration><![CDATA[METHOD PUBLIC TryTcAddRef : BOOL
+VAR_INPUT
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[IF activeData = 0 THEN
+	RETURN;
+END_IF
+
+IF activeData.TcAddRef() = 0 THEN
+	activeData := 0;
+END_IF
+
+TryTcAddRef := TRUE;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TryTcRelease" Id="{638e3f58-7685-4d37-bf6e-8547c1857a9e}">
+      <Declaration><![CDATA[METHOD PUBLIC TryTcRelease : BOOL
+VAR_INPUT
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[IF activeData = 0 THEN
+	RETURN;
+END_IF
+
+IF activeData.TcRelease() = 0 THEN
+	activeData := 0;
+END_IF
+
+TryTcRelease := TRUE;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TryTcReleaseLocal" Id="{7a671d64-9a20-4108-a3ee-b264a929317d}" FolderPath="Customize\Private\">
+      <Declaration><![CDATA[METHOD PUBLIC TryTcReleaseLocal : BOOL
+VAR_INPUT
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[IF localData = 0 THEN
+	RETURN;
+END_IF
+
+IF localData.TcRelease() = 0 THEN
+	localData := 0;
+END_IF
+
+TryTcReleaseLocal := TRUE;]]></ST>
+      </Implementation>
+    </Method>
+    <Property Name="Value" Id="{50145bc0-2a00-4438-a60f-3ec77eaf4e00}" FolderPath="Customize\">
+      <Declaration><![CDATA[PROPERTY PUBLIC Value : REFERENCE TO ITcVnNeuralNetwork]]></Declaration>
+      <Get Name="Get" Id="{e9415e8c-2d43-479f-8acb-deb790d5d53f}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[Value REF= activeData;]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
+  </POU>
+</TcPlcObject>

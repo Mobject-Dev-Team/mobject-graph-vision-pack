@@ -1,0 +1,94 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.18">
+  <POU Name="NeuralNetworkNodes_TestSuite" Id="{731d7294-2514-41fd-a90d-6b77ebd6e879}" SpecialFunc="None">
+    <Declaration><![CDATA[// The neural network nodes without a model: each must fail its pre-execution check with
+// 'No model loaded' instead of calling Tc3_Vision, which returns INVALIDPARM for a null model.
+// Running a real model needs an ONNX file and the TF7810 licence, so that is tested on the PLC, not here.
+FUNCTION_BLOCK NeuralNetworkNodes_TestSuite EXTENDS TcUnit.FB_TestSuite
+VAR
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[TestExecuteNeuralNetworkWithoutModelSaysNoModelLoaded();
+TestExecuteNeuralNetwork_SOWithoutModelSaysNoModelLoaded();
+TestExecuteNeuralNetwork_MOWithoutModelSaysNoModelLoaded();
+TestGetNeuralNetworkLayerNamesWithoutModelSaysNoModelLoaded();
+TestGetNeuralNetworkLayerNamesExpWithoutModelSaysNoModelLoaded();]]></ST>
+    </Implementation>
+    <Method Name="TestExecuteNeuralNetworkWithoutModelSaysNoModelLoaded" Id="{97ebf726-e6dd-478b-9936-12dca3bac3d1}">
+      <Declaration><![CDATA[METHOD TestExecuteNeuralNetworkWithoutModelSaysNoModelLoaded
+VAR
+	node : Node_F_VN_ExecuteNeuralNetwork;
+	checks : PreExecutionChecks;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestExecuteNeuralNetworkWithoutModelSaysNoModelLoaded');
+node.PreExecutionCheck(checks);
+AssertTrue(Condition := checks.Failed, Message := 'F_VN_ExecuteNeuralNetwork should not run without a model');
+AssertEquals_STRING(Expected := 'No model loaded', Actual := checks.Reason, Message := 'F_VN_ExecuteNeuralNetwork should say no model is loaded rather than pass on INVALIDPARM');
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestExecuteNeuralNetwork_SOWithoutModelSaysNoModelLoaded" Id="{23840116-5c8b-47d0-b10e-803a47f06f2b}">
+      <Declaration><![CDATA[METHOD TestExecuteNeuralNetwork_SOWithoutModelSaysNoModelLoaded
+VAR
+	node : Node_F_VN_ExecuteNeuralNetwork_SO;
+	checks : PreExecutionChecks;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestExecuteNeuralNetwork_SOWithoutModelSaysNoModelLoaded');
+node.PreExecutionCheck(checks);
+AssertTrue(Condition := checks.Failed, Message := 'F_VN_ExecuteNeuralNetwork_SO should not run without a model');
+AssertEquals_STRING(Expected := 'No model loaded', Actual := checks.Reason, Message := 'F_VN_ExecuteNeuralNetwork_SO should say no model is loaded rather than pass on INVALIDPARM');
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestExecuteNeuralNetwork_MOWithoutModelSaysNoModelLoaded" Id="{26f83876-02b2-43f7-8dfb-aea6ea4e3ed9}">
+      <Declaration><![CDATA[METHOD TestExecuteNeuralNetwork_MOWithoutModelSaysNoModelLoaded
+VAR
+	node : Node_F_VN_ExecuteNeuralNetwork_MO;
+	checks : PreExecutionChecks;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestExecuteNeuralNetwork_MOWithoutModelSaysNoModelLoaded');
+node.PreExecutionCheck(checks);
+AssertTrue(Condition := checks.Failed, Message := 'F_VN_ExecuteNeuralNetwork_MO should not run without a model');
+AssertEquals_STRING(Expected := 'No model loaded', Actual := checks.Reason, Message := 'F_VN_ExecuteNeuralNetwork_MO should say no model is loaded rather than pass on INVALIDPARM');
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestGetNeuralNetworkLayerNamesWithoutModelSaysNoModelLoaded" Id="{9e2b8744-6eba-4558-8246-c03c68e65274}">
+      <Declaration><![CDATA[METHOD TestGetNeuralNetworkLayerNamesWithoutModelSaysNoModelLoaded
+VAR
+	node : Node_F_VN_GetNeuralNetworkLayerNames;
+	checks : PreExecutionChecks;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestGetNeuralNetworkLayerNamesWithoutModelSaysNoModelLoaded');
+node.PreExecutionCheck(checks);
+AssertTrue(Condition := checks.Failed, Message := 'F_VN_GetNeuralNetworkLayerNames should not run without a model');
+AssertEquals_STRING(Expected := 'No model loaded', Actual := checks.Reason, Message := 'F_VN_GetNeuralNetworkLayerNames should say no model is loaded rather than pass on INVALIDPARM');
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestGetNeuralNetworkLayerNamesExpWithoutModelSaysNoModelLoaded" Id="{2493f7d5-ffd0-4f65-b208-880937b44d74}">
+      <Declaration><![CDATA[METHOD TestGetNeuralNetworkLayerNamesExpWithoutModelSaysNoModelLoaded
+VAR
+	node : Node_F_VN_GetNeuralNetworkLayerNamesExp;
+	checks : PreExecutionChecks;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestGetNeuralNetworkLayerNamesExpWithoutModelSaysNoModelLoaded');
+node.PreExecutionCheck(checks);
+AssertTrue(Condition := checks.Failed, Message := 'F_VN_GetNeuralNetworkLayerNamesExp should not run without a model');
+AssertEquals_STRING(Expected := 'No model loaded', Actual := checks.Reason, Message := 'F_VN_GetNeuralNetworkLayerNamesExp should say no model is loaded rather than pass on INVALIDPARM');
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+  </POU>
+</TcPlcObject>

@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.16.0-beta — neural network nodes
+
+- new datatype `ITcVnNeuralNetwork` (`_ITcVnNeuralNetwork`), so a loaded model can travel along a link. Nothing in this library produces one: the loader, `LoadNeuralNetwork_FromResource`, lives in cloud-vision-toolkit's Main and outputs this type. Like the other interface types, it isn't serialized.
+- added the neural network nodes under `Vision/Neural Network/`:
+  - `F_VN_ExecuteNeuralNetwork`: runs a model on a preprocessed input tensor and returns one output layer.
+  - `F_VN_ExecuteNeuralNetwork_SO`: the same, with `sOutputName` choosing the output layer (empty means one output layer).
+  - `F_VN_ExecuteNeuralNetwork_MO`: outputs several layers as a container of images. `ipOutputNames` is optional; left unwired, every unconnected output layer is returned.
+  - `F_VN_GetNeuralNetworkLayerNames`: lists a model's layer names. `bOnlyOutputs` defaults to TRUE.
+  - `F_VN_GetNeuralNetworkLayerNamesExp`: the same, with `eLayerNameType` choosing all, outputs (the default) or inputs.
+  - the deprecated `_SingleLayerOutput` / `_MultiLayerOutput` variants are not registered.
+- with no model connected, each of these nodes fails its pre-execution check with `No model loaded`. Tc3_Vision would return INVALIDPARM (0x9811070B), the same code it gives for a missing image.
+- libTest references vision pack 0.16.0 and adds `NeuralNetworkNodes_TestSuite` (the no-model check on all five nodes) and `_ITcVnNeuralNetwork_TestSuite`. Running a real model needs an ONNX file and the TF7810 licence, so that isn't covered here.
+
 ## v0.15.0-beta — TwinCAT Vision 5.11
 
 - resolves Tc3_Vision 5.11.3.0 (was 5.10.3.0) in the library and libTest. A PLC which links this version needs the TC3 Vision 5.11 runtime.

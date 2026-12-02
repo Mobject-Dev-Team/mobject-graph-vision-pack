@@ -207,6 +207,7 @@ VAR
 	_iTcVnImage : _ITcVnImage;
 	_iTcVnContainer : _ITcVnContainer;
 	_iTcVnDisplayableImage : _ITcVnDisplayableImage;
+	_iTcVnNeuralNetwork : _ITcVnNeuralNetwork;
 	
 END_VAR
 ]]></Declaration>
@@ -420,7 +421,8 @@ Datatypes.RegisterDatatype(_tcVnParamsWalshBarcodeDetection);
 // interfaces
 Datatypes.RegisterDatatype(_iTcVnImage);
 Datatypes.RegisterDatatype(_iTcVnContainer);
-Datatypes.RegisterDatatype(_iTcVnDisplayableImage);]]></ST>
+Datatypes.RegisterDatatype(_iTcVnDisplayableImage);
+Datatypes.RegisterDatatype(_iTcVnNeuralNetwork);]]></ST>
       </Implementation>
     </Method>
   </POU>

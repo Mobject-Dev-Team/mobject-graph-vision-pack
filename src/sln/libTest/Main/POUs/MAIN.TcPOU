@@ -93,6 +93,8 @@ VAR
 
     // nodes
     Vision511Nodes_TestSuite : Vision511Nodes_TestSuite;
+    NeuralNetworkNodes_TestSuite : NeuralNetworkNodes_TestSuite;
+    _ITcVnNeuralNetwork_TestSuite : _ITcVnNeuralNetwork_TestSuite;
 	
 END_VAR
 ]]></Declaration>
