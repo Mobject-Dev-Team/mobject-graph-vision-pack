@@ -222,9 +222,31 @@ END_VAR
       <Declaration><![CDATA[METHOD PUBLIC TryCopyContentFrom : BOOL
 VAR_INPUT
 	Source : I_InterfaceDatatype;
+END_VAR
+VAR
+	ipSource : I_InterfaceDatatype_ITcVnNeuralNetwork;
 END_VAR]]></Declaration>
       <Implementation>
-        <ST><![CDATA[// not possible to copy the data, so this will always fail]]></ST>
+        <ST><![CDATA[// Tc3_Vision can't copy a model, and a copy of a large model would be wasteful anyway, so this
+// shares it: it takes a TcAddRef on the source's model and releases the one it held. A Display node
+// shows its input through this every cycle (mobject-graph's AnyInterfaceDisplayNode), so an
+// unchanged model returns early. The reference is dropped when the source changes, or by FB_exit.
+IF NOT __QUERYINTERFACE(Source, ipSource) THEN
+	RETURN;
+END_IF
+
+TryCopyContentFrom := TRUE;
+IF activeData = ipSource.Value THEN
+	RETURN;
+END_IF
+
+IF activeData <> 0 THEN
+	activeData.TcRelease();
+END_IF
+activeData := ipSource.Value;
+IF activeData <> 0 THEN
+	activeData.TcAddRef();
+END_IF
       </Implementation>
     </Method>
     <Method Name="TryDeserializeFrom" Id="{5570f6b1-f1f9-4e7a-88b7-69992be24d59}">

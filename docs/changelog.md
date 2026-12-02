@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.16.2-beta — show a loaded neural network on a Display node
+
+- fixed: a Display/ITcVnNeuralNetwork node always sent `null`, even with a model loaded, so 0.16.1's description never reached the editor. The Display node serializes its own copy, made with `TryCopyContentFrom`, and `_ITcVnNeuralNetwork.TryCopyContentFrom` did nothing. It now shares the model instead of copying it: it takes a `TcAddRef` and releases the model it held before. An unchanged model returns early, since Display copies every cycle.
+- libTest references 0.16.2 and adds `TestTryCopyContentFrom_Empty` and `TestTryCopyContentFrom_WrongType`.
+
 ## v0.16.1-beta — describe a loaded neural network
 
 - `_ITcVnNeuralNetwork.SerializeWith` now describes the model so a Display node can show it, instead of always sending `null`:

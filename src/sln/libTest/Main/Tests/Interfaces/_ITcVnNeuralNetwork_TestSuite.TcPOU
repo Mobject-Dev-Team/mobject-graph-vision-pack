@@ -8,7 +8,9 @@ END_VAR
     <Implementation>
       <ST><![CDATA[TestIsValidAfterInit();
 TestIdentifier();
-TestSerializeWith_Empty();]]></ST>
+TestSerializeWith_Empty();
+TestTryCopyContentFrom_Empty();
+TestTryCopyContentFrom_WrongType();]]></ST>
     </Implementation>
     <Method Name="TestIsValidAfterInit" Id="{73445525-eaab-4aef-a4bb-17246d3f52ac}">
       <Declaration><![CDATA[METHOD TestIsValidAfterInit
@@ -48,6 +50,34 @@ serializer.Reset();
 _type.SerializeWith(serializer);
 serializer.TryGetSerializedData(ADR(actual), SIZEOF(actual));
 AssertEquals_STRING(Expected := 'null', Actual := actual, Message := 'an unset model should serialize as null');
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestTryCopyContentFrom_Empty" Id="{2f01eb15-cbcb-4ec2-9bb9-4d970930aa61}">
+      <Declaration><![CDATA[METHOD TestTryCopyContentFrom_Empty
+VAR
+	source : _ITcVnNeuralNetwork;
+	display : _ITcVnNeuralNetwork;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestTryCopyContentFrom_Empty');
+// A Display node copies its input every cycle; an empty model must copy without failing the node.
+AssertTrue(Condition := display.TryCopyContentFrom(source), Message := 'copying an empty model should succeed');
+AssertFalse(Condition := display.IsValid, Message := 'a copy of an empty model should stay empty');
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestTryCopyContentFrom_WrongType" Id="{042fbefe-7251-42d1-92af-5f3aa4cec423}">
+      <Declaration><![CDATA[METHOD TestTryCopyContentFrom_WrongType
+VAR
+	source : _ITcVnImage;
+	display : _ITcVnNeuralNetwork;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestTryCopyContentFrom_WrongType');
+AssertFalse(Condition := display.TryCopyContentFrom(source), Message := 'an image is not a model');
 TEST_FINISHED();]]></ST>
       </Implementation>
     </Method>
