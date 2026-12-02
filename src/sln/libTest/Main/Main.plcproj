@@ -76,6 +76,9 @@
     <Compile Include="Tests\Mocks\TestCreateUndistortionMapsExp.TcPOU">
       <SubType>Code</SubType>
     </Compile>
+    <Compile Include="Tests\Interfaces\FakeNeuralNetwork.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
     <Compile Include="Tests\Interfaces\_ITcVnNeuralNetwork_TestSuite.TcPOU">
       <SubType>Code</SubType>
     </Compile>

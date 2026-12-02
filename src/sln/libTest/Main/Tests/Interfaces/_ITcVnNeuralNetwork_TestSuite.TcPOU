@@ -10,7 +10,9 @@ END_VAR
 TestIdentifier();
 TestSerializeWith_Empty();
 TestTryCopyContentFrom_Empty();
-TestTryCopyContentFrom_WrongType();]]></ST>
+TestTryCopyContentFrom_WrongType();
+TestTryCopyContentFrom_SharesAndReleases();
+TestTryCopyContentFrom_ReleasesOnChange();]]></ST>
     </Implementation>
     <Method Name="TestIsValidAfterInit" Id="{73445525-eaab-4aef-a4bb-17246d3f52ac}">
       <Declaration><![CDATA[METHOD TestIsValidAfterInit
@@ -78,6 +80,77 @@ END_VAR
       <Implementation>
         <ST><![CDATA[TEST('TestTryCopyContentFrom_WrongType');
 AssertFalse(Condition := display.TryCopyContentFrom(source), Message := 'an image is not a model');
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestTryCopyContentFrom_SharesAndReleases" Id="{dfad7ee6-e47c-4aa0-9f63-ab094fa2d8b4}">
+      <Declaration><![CDATA[METHOD TestTryCopyContentFrom_SharesAndReleases
+VAR
+	fake : FakeNeuralNetwork;
+	model : ITcVnNeuralNetwork;
+	source : _ITcVnNeuralNetwork;
+	pDisplay : POINTER TO _ITcVnNeuralNetwork;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestTryCopyContentFrom_SharesAndReleases');
+// What a Display node does: copy its input every cycle, then get deleted with the graph.
+model := fake;
+source.MakeReferenceTo(model); // a reference, so no TcAddRef
+pDisplay := __NEW(_ITcVnNeuralNetwork);
+
+AssertTrue(Condition := pDisplay^.TryCopyContentFrom(source), Message := 'copying a model should succeed');
+AssertTrue(Condition := pDisplay^.IsValid, Message := 'the copy should hold the model');
+AssertEquals_UDINT(Expected := 2, Actual := fake.Count, Message := 'the copy should take one reference');
+
+pDisplay^.TryCopyContentFrom(source);
+pDisplay^.TryCopyContentFrom(source);
+AssertEquals_UDINT(Expected := 2, Actual := fake.Count, Message := 'copying the same model again should not take another reference');
+
+__DELETE(pDisplay); // FB_exit releases the copy's reference
+AssertEquals_UDINT(Expected := 1, Actual := fake.Count, Message := 'deleting the copy should release its reference');
+AssertEquals_UDINT(Expected := fake.addRefs, Actual := fake.releases, Message := 'every TcAddRef should be matched by a TcRelease');
+
+source.ClearReference();
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestTryCopyContentFrom_ReleasesOnChange" Id="{1ae1c7b8-3483-4254-9274-2c9a57da6dcd}">
+      <Declaration><![CDATA[METHOD TestTryCopyContentFrom_ReleasesOnChange
+VAR
+	fakeA : FakeNeuralNetwork;
+	fakeB : FakeNeuralNetwork;
+	modelA : ITcVnNeuralNetwork;
+	modelB : ITcVnNeuralNetwork;
+	sourceA : _ITcVnNeuralNetwork;
+	sourceB : _ITcVnNeuralNetwork;
+	empty : _ITcVnNeuralNetwork;
+	pDisplay : POINTER TO _ITcVnNeuralNetwork;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestTryCopyContentFrom_ReleasesOnChange');
+modelA := fakeA;
+modelB := fakeB;
+sourceA.MakeReferenceTo(modelA);
+sourceB.MakeReferenceTo(modelB);
+pDisplay := __NEW(_ITcVnNeuralNetwork);
+
+pDisplay^.TryCopyContentFrom(sourceA);
+pDisplay^.TryCopyContentFrom(sourceB);
+AssertEquals_UDINT(Expected := 1, Actual := fakeA.Count, Message := 'switching models should release the old one');
+AssertEquals_UDINT(Expected := 2, Actual := fakeB.Count, Message := 'switching models should take the new one');
+
+pDisplay^.TryCopyContentFrom(empty);
+AssertEquals_UDINT(Expected := 1, Actual := fakeB.Count, Message := 'an unloaded model should release the one held');
+AssertFalse(Condition := pDisplay^.IsValid, Message := 'the copy should be empty after copying an empty model');
+
+__DELETE(pDisplay);
+AssertEquals_UDINT(Expected := 1, Actual := fakeA.Count, Message := 'model A should be back to the test''s own reference');
+AssertEquals_UDINT(Expected := 1, Actual := fakeB.Count, Message := 'model B should be back to the test''s own reference');
+
+sourceA.ClearReference();
+sourceB.ClearReference();
 TEST_FINISHED();]]></ST>
       </Implementation>
     </Method>
