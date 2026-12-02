@@ -1,0 +1,183 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.18">
+  <POU Name="Vision511Nodes_TestSuite" Id="{5520c0df-7e1f-4030-af7b-90e2d5f5a186}" SpecialFunc="None">
+    <Declaration><![CDATA[// The 5.11 nodes, each run directly on a small synthetic image: Thinning and ExtractSkeletonChains on
+// a bar and a ring, CreateUndistortionMaps with no lens distortion (the map is then the identity).
+// The undistortion test needs the TC3 Vision Metrology 2D licence, the others Vision Base.
+FUNCTION_BLOCK Vision511Nodes_TestSuite EXTENDS TcUnit.FB_TestSuite
+VAR
+	thinning : TestThinningExp;
+	barChains : TestExtractSkeletonChainsExp;
+	ringChains : TestExtractSkeletonChainsExp;
+	mapsReal : TestCreateUndistortionMapsExp;
+	mapsInt : TestCreateUndistortionMapsExp;
+	pixels : ARRAY [0..(SIZE * SIZE - 1)] OF USINT;
+END_VAR
+VAR CONSTANT
+	SIZE : UDINT := 20;
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[TestThinningLeavesAThinLine();
+TestSkeletonMainLineOfABar();
+TestSkeletonKeepsARingClosed();
+TestUndistortionMapsWithoutDistortionAreIdentity();
+TestUndistortionMapsFixedPointMakesBothMaps();]]></ST>
+    </Implementation>
+    <Method Name="DrawBar" Id="{b9f63060-4da8-47ca-8a80-51f95a2ec945}">
+      <Declaration><![CDATA[METHOD PRIVATE DrawBar
+VAR
+	x, y : UDINT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[// a horizontal bar 16 wide and 4 thick: 64 foreground pixels
+MEMSET(ADR(pixels), 0, SIZEOF(pixels));
+FOR y := 8 TO 11 DO
+	FOR x := 2 TO 17 DO
+		pixels[y * SIZE + x] := 255;
+	END_FOR
+END_FOR]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="DrawRing" Id="{28dd3a81-b851-405e-9bf3-657c9e8d4a70}">
+      <Declaration><![CDATA[METHOD PRIVATE DrawRing
+VAR
+	x, y : UDINT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[// a square ring 14 wide and 2 thick, nothing touching the border
+MEMSET(ADR(pixels), 0, SIZEOF(pixels));
+FOR y := 3 TO 16 DO
+	FOR x := 3 TO 16 DO
+		IF x < 5 OR x > 14 OR y < 5 OR y > 14 THEN
+			pixels[y * SIZE + x] := 255;
+		END_IF
+	END_FOR
+END_FOR]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestThinningLeavesAThinLine" Id="{75a5b4e9-2ea0-45dd-a30e-b8bb7585d30a}">
+      <Declaration><![CDATA[METHOD TestThinningLeavesAThinLine
+VAR
+	hr : HRESULT;
+	nWidth : UDINT;
+	nHeight : UDINT;
+	nForeground : ULINT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestThinningLeavesAThinLine');
+DrawBar();
+hr := thinning.LoadSource(ADR(pixels), SIZE, SIZE);
+AssertTrue(Condition := SUCCEEDED(hr), Message := 'could not create the source image');
+thinning.Execute();
+AssertTrue(Condition := SUCCEEDED(thinning.Result), Message := 'F_VN_ThinningExp failed');
+hr := F_VN_GetImageWidth(thinning.DestImage, nWidth, S_OK);
+hr := F_VN_GetImageHeight(thinning.DestImage, nHeight, hr);
+hr := F_VN_CountNonZeroPixels(thinning.DestImage, nForeground, hr);
+AssertTrue(Condition := SUCCEEDED(hr), Message := 'could not read the skeleton');
+AssertEquals_UDINT(Expected := SIZE, Actual := nWidth, Message := 'the skeleton should be as wide as the source');
+AssertEquals_UDINT(Expected := SIZE, Actual := nHeight, Message := 'the skeleton should be as high as the source');
+AssertTrue(Condition := nForeground > 0, Message := 'the skeleton should not be empty');
+AssertTrue(Condition := nForeground <= 16, Message := 'a 16 pixel bar should thin to a line of at most 16 pixels');
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestSkeletonMainLineOfABar" Id="{bd0c1ab9-5a3d-4a22-8f65-edddf075898a}">
+      <Declaration><![CDATA[METHOD TestSkeletonMainLineOfABar
+VAR
+	hr : HRESULT;
+	nChains : ULINT;
+	nClosed : USINT;
+	fLength : REAL;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestSkeletonMainLineOfABar');
+DrawBar();
+hr := barChains.LoadSource(ADR(pixels), SIZE, SIZE);
+barChains.SetOutputMode(ETcVnSkeletonOutputMode.TCVN_SOM_MAIN_LINE);
+barChains.Execute();
+AssertTrue(Condition := SUCCEEDED(barChains.Result), Message := 'F_VN_ExtractSkeletonChainsExp failed');
+hr := F_VN_GetNumberOfElements(barChains.ChainPoints, nChains, S_OK);
+hr := F_VN_GetAt_USINT(barChains.ChainClosed, nClosed, 0, hr);
+hr := F_VN_GetAt_REAL(barChains.ChainLengths, fLength, 0, hr);
+AssertTrue(Condition := SUCCEEDED(hr), Message := 'could not read the chains');
+AssertEquals_ULINT(Expected := 1, Actual := nChains, Message := 'one object should give one main line');
+AssertEquals_USINT(Expected := 0, Actual := nClosed, Message := 'the main line of a bar should be open');
+AssertTrue(Condition := fLength > 0.0 AND fLength < 16.0, Message := 'the main line should be shorter than the bar');
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestSkeletonKeepsARingClosed" Id="{23ff8718-f511-41bf-8c7d-a4358d731420}">
+      <Declaration><![CDATA[METHOD TestSkeletonKeepsARingClosed
+VAR
+	hr : HRESULT;
+	nChains : ULINT;
+	nClosed : USINT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestSkeletonKeepsARingClosed');
+DrawRing();
+hr := ringChains.LoadSource(ADR(pixels), SIZE, SIZE);
+ringChains.SetOutputMode(ETcVnSkeletonOutputMode.TCVN_SOM_MAIN_RING_OR_LINE);
+ringChains.Execute();
+AssertTrue(Condition := SUCCEEDED(ringChains.Result), Message := 'F_VN_ExtractSkeletonChainsExp failed');
+hr := F_VN_GetNumberOfElements(ringChains.ChainPoints, nChains, S_OK);
+hr := F_VN_GetAt_USINT(ringChains.ChainClosed, nClosed, 0, hr);
+AssertTrue(Condition := SUCCEEDED(hr), Message := 'could not read the chains');
+AssertEquals_ULINT(Expected := 1, Actual := nChains, Message := 'one ring should give one chain');
+AssertEquals_USINT(Expected := 1, Actual := nClosed, Message := 'the ring should stay one closed chain');
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestUndistortionMapsWithoutDistortionAreIdentity" Id="{1ff6e3a2-3818-43ba-ac40-bdef53fae91b}">
+      <Declaration><![CDATA[METHOD TestUndistortionMapsWithoutDistortionAreIdentity
+VAR
+	hr : HRESULT;
+	info : TcVnImageInfo;
+	pixel : TcVnVector4_LREAL;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestUndistortionMapsWithoutDistortionAreIdentity');
+mapsReal.SetUp(SIZE, SIZE, 100.0, ETcVnElementType.TCVN_ET_REAL, 2);
+mapsReal.Execute();
+AssertTrue(Condition := SUCCEEDED(mapsReal.Result), Message := 'F_VN_CreateUndistortionMapsExp failed');
+hr := F_VN_GetImageInfo(mapsReal.Map1, info, S_OK);
+hr := F_VN_GetPixel(mapsReal.Map1, pixel, 5, 7, hr);
+AssertTrue(Condition := SUCCEEDED(hr), Message := 'could not read map 1');
+AssertEquals_UDINT(Expected := SIZE, Actual := info.nWidth, Message := 'map 1 should be as wide as the image');
+AssertEquals_UDINT(Expected := SIZE, Actual := info.nHeight, Message := 'map 1 should be as high as the image');
+AssertEquals_BYTE(Expected := 2, Actual := info.stPixelFormat.nChannels, Message := 'a REAL map 1 asked for with 2 channels should have 2');
+AssertEquals_LREAL(Expected := 5.0, Actual := pixel[0], Delta := 0.01, Message := 'without distortion pixel (5,7) should map from x 5');
+AssertEquals_LREAL(Expected := 7.0, Actual := pixel[1], Delta := 0.01, Message := 'without distortion pixel (5,7) should map from y 7');
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestUndistortionMapsFixedPointMakesBothMaps" Id="{1a32bd1d-5cfc-47b9-b9b6-1c13519a727b}">
+      <Declaration><![CDATA[METHOD TestUndistortionMapsFixedPointMakesBothMaps
+VAR
+	hr : HRESULT;
+	nWidth1 : UDINT;
+	nWidth2 : UDINT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestUndistortionMapsFixedPointMakesBothMaps');
+mapsInt.SetUp(SIZE, SIZE, 100.0, ETcVnElementType.TCVN_ET_INT, 2);
+mapsInt.Execute();
+AssertTrue(Condition := SUCCEEDED(mapsInt.Result), Message := 'F_VN_CreateUndistortionMapsExp failed');
+hr := F_VN_GetImageWidth(mapsInt.Map1, nWidth1, S_OK);
+hr := F_VN_GetImageWidth(mapsInt.Map2, nWidth2, hr);
+AssertTrue(Condition := SUCCEEDED(hr), Message := 'both maps should be created for INT with 2 channels');
+AssertEquals_UDINT(Expected := SIZE, Actual := nWidth1, Message := 'map 1 should be as wide as the image');
+AssertEquals_UDINT(Expected := SIZE, Actual := nWidth2, Message := 'map 2 should be as wide as the image');
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+  </POU>
+</TcPlcObject>

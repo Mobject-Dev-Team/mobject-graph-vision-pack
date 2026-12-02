@@ -17,6 +17,9 @@ VAR
     //_ETcVnColorMap_TestSuite : _ETcVnColorMap_TestSuite;
     //_ETcVnColorMapSize_TestSuite : _ETcVnColorMapSize_TestSuite;
     _ETcVnColorSpaceTransform_TestSuite : _ETcVnColorSpaceTransform_TestSuite;
+    _ETcVnSkeletonOutputMode_TestSuite : _ETcVnSkeletonOutputMode_TestSuite;
+    _ETcVnStringEncoding_TestSuite : _ETcVnStringEncoding_TestSuite;
+    _ETcVnThinningBorderExtension_TestSuite : _ETcVnThinningBorderExtension_TestSuite;
     //_ETcVnColorTrainingMethod_TestSuite : _ETcVnColorTrainingMethod_TestSuite;
     //_ETcVnConnectedComponentsAlgorithm_TestSuite : _ETcVnConnectedComponentsAlgorithm_TestSuite;
     //_ETcVnContainerExportFormat_TestSuite : _ETcVnContainerExportFormat_TestSuite;
@@ -87,6 +90,9 @@ VAR
     //interfaces
 	_ITcVnContainer_TestSuite : _ITcVnContainer_TestSuite;
     _ITcVnImage_TestSuite : _ITcVnImage_TestSuite;
+
+    // nodes
+    Vision511Nodes_TestSuite : Vision511Nodes_TestSuite;
 	
 END_VAR
 ]]></Declaration>

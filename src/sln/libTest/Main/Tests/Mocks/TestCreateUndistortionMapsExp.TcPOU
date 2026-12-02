@@ -1,0 +1,79 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.18">
+  <POU Name="TestCreateUndistortionMapsExp" Id="{ae341824-d70d-4e8f-8595-aab881810e15}" SpecialFunc="None">
+    <Declaration><![CDATA[{attribute 'linkalways'}
+{attribute 'no_explicit_call' := 'This FB is a CLASS and must be accessed using methods or properties'}
+{attribute 'enable_dynamic_creation'}
+// Node_F_VN_CreateUndistortionMapsExp with a setup method and getters, so a test can run it without a graph.
+FUNCTION_BLOCK TestCreateUndistortionMapsExp EXTENDS Node_F_VN_CreateUndistortionMapsExp
+VAR
+	cameraMatrix : TcVnMatrix3x3_LREAL;
+	distortion : TcVnArray8_LREAL; // all zero: no lens distortion
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[]]></ST>
+    </Implementation>
+    <Method Name="SetUp" Id="{25d77e68-fc16-4300-810d-0eb617bfedf3}">
+      <Declaration><![CDATA[METHOD PUBLIC SetUp
+VAR_INPUT
+	nWidth : UDINT;
+	nHeight : UDINT;
+	fFocalLength : LREAL; // pixels, both axes; the principal point is the image centre
+	eMap1Type : ETcVnElementType;
+	nMap1Channels : UINT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[cameraMatrix[0, 0] := fFocalLength;
+cameraMatrix[0, 2] := UDINT_TO_LREAL(nWidth) / 2.0;
+cameraMatrix[1, 1] := fFocalLength;
+cameraMatrix[1, 2] := UDINT_TO_LREAL(nHeight) / 2.0;
+cameraMatrix[2, 2] := 1.0;
+aCameraMatrix.MakeReferenceTo(cameraMatrix);
+aNewCameraMatrix.MakeReferenceTo(cameraMatrix);
+aDistortionCoefficients.MakeReferenceTo(distortion);
+nImageWidth.Value := nWidth;
+nImageHeight.Value := nHeight;
+eDestMap1Type.Value := eMap1Type;
+nDestMap1Channels.Value := nMap1Channels;]]></ST>
+      </Implementation>
+    </Method>
+    <Property Name="Map1" Id="{c53d9e3d-5b09-4290-8ac3-0a3ddf11ff69}">
+      <Declaration><![CDATA[PROPERTY PUBLIC Map1 : ITcVnImage
+]]></Declaration>
+      <Get Name="Get" Id="{e43ed838-7da7-4d50-a482-e9f093844338}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[Map1 := ipDestMap1.Value;]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
+    <Property Name="Map2" Id="{291838e8-513c-4f4f-adec-d7113564c520}">
+      <Declaration><![CDATA[PROPERTY PUBLIC Map2 : ITcVnImage
+]]></Declaration>
+      <Get Name="Get" Id="{ecf527ec-b3a3-4c45-a5bb-78c91e6f5d05}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[Map2 := ipDestMap2.Value;]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
+    <Property Name="Result" Id="{cb31bf53-0f0a-44f3-a97c-834b0bc250e3}">
+      <Declaration><![CDATA[PROPERTY PUBLIC Result : HRESULT
+]]></Declaration>
+      <Get Name="Get" Id="{42191131-07cc-4f67-9cda-85d09ff78899}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[Result := hresult.Value;]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
+  </POU>
+</TcPlcObject>

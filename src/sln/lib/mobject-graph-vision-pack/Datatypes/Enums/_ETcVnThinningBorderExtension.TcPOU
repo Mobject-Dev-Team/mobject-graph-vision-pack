@@ -1,0 +1,193 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.13">
+  <POU Name="_ETcVnThinningBorderExtension" Id="{226d0212-708c-4319-a6e2-20fbcc67665d}"
+    SpecialFunc="None">
+    <Declaration><![CDATA[{attribute 'linkalways'} 
+{attribute 'no_explicit_call' := 'This FB is a CLASS and must be accessed using methods or properties'}
+{attribute 'enable_dynamic_creation'}
+FUNCTION_BLOCK _ETcVnThinningBorderExtension EXTENDS EnumDatatypeBase
+VAR
+	localData : ETcVnThinningBorderExtension;
+	activeData : REFERENCE TO ETcVnThinningBorderExtension;
+	enumBaseDatatype : _UDINT(localData);
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[]]></ST>
+    </Implementation>
+    <Folder Name="Core" Id="{3e5c60e5-c08c-44f5-8d36-33b8012179e4}">
+      <Folder Name="Protected" Id="{5c93bf07-6b1a-42c9-b856-84df9d173478}" />
+    </Folder>
+    <Folder Name="Customize" Id="{8ccf0673-e100-4ce1-bfd8-6202216d088a}">
+      <Folder Name="Constructor" Id="{c239f916-9f37-4455-a590-0ef6842c3cb2}" />
+      <Folder Name="Private" Id="{feb8bdb8-4f5e-462a-a557-f13213b3ab00}" />
+      <Folder Name="Protected" Id="{d0305e40-1719-4fb0-a164-515c5d645772}" />
+    </Folder>
+    <Method Name="AddLocalEnumeration" Id="{0883bfc1-073b-4017-ad19-6035decb3edc}"
+      FolderPath="Customize\Private\">
+      <Declaration><![CDATA[METHOD PRIVATE AddLocalEnumeration
+VAR_INPUT
+	Enumeration : T_MAXSTRING;
+	Value : ETcVnThinningBorderExtension;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[AddEnumeration(Enumeration, Value);]]></ST>
+      </Implementation>
+    </Method>
+    <Property Name="Address" Id="{2ea5703d-c317-4df6-8aa4-5f4c8987cd13}" FolderPath="Core\">
+      <Declaration><![CDATA[PROPERTY PUBLIC Address : PVOID]]></Declaration>
+      <Get Name="Get" Id="{34eeafea-33ea-446c-8894-68d88c56886c}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[Address := ADR(activeData);]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
+    <Method Name="ClearReference" Id="{64db7de3-e7e2-4907-9879-a6d0cdd215d4}" FolderPath="Core\">
+      <Declaration><![CDATA[METHOD PUBLIC ClearReference
+VAR_INPUT
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[activeData REF= localData;
+SetBaseDatatypeReference();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="Clone" Id="{d93c4148-acae-4b5d-a3c9-e32978e62a44}" FolderPath="Customize\">
+      <Declaration><![CDATA[METHOD PUBLIC Clone : I_Datatype
+VAR
+    pClone : POINTER TO _ETcVnThinningBorderExtension;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[pClone := __NEW(_ETcVnThinningBorderExtension(InitialValue := Value));
+Clone := pClone^;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="FB_init" Id="{2313de1c-f061-43b8-a1ed-fab849e15cb5}"
+      FolderPath="Customize\Constructor\">
+      <Declaration><![CDATA[METHOD FB_init : BOOL
+VAR_INPUT
+	bInitRetains : BOOL; // if TRUE, the retain variables are initialized (warm start / cold start)
+	bInCopyCode : BOOL;  // if TRUE, the instance afterwards gets moved into the copy code (online change)
+	InitialValue : ETcVnThinningBorderExtension;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[localData := InitialValue;
+AddBaseDatatype(enumBaseDatatype);
+ClearReference();
+
+AddLocalEnumeration('TCVN_TBE_NONE', ETcVnThinningBorderExtension.TCVN_TBE_NONE);
+AddLocalEnumeration('TCVN_TBE_LEFT', ETcVnThinningBorderExtension.TCVN_TBE_LEFT);
+AddLocalEnumeration('TCVN_TBE_TOP', ETcVnThinningBorderExtension.TCVN_TBE_TOP);
+AddLocalEnumeration('TCVN_TBE_RIGHT', ETcVnThinningBorderExtension.TCVN_TBE_RIGHT);
+AddLocalEnumeration('TCVN_TBE_BOTTOM', ETcVnThinningBorderExtension.TCVN_TBE_BOTTOM);
+AddLocalEnumeration('TCVN_TBE_ALL', ETcVnThinningBorderExtension.TCVN_TBE_ALL);
+]]></ST>
+      </Implementation>
+    </Method>
+    <Property Name="Identifier" Id="{56da60c9-142b-4b5f-bc93-11f432bf3cb5}" FolderPath="Customize\">
+      <Declaration><![CDATA[PROPERTY PUBLIC Identifier : T_MAXSTRING]]></Declaration>
+      <Get Name="Get" Id="{c6901f5e-0af7-49b8-96d4-f9b2f8a67f7d}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[Identifier := 'ETcVnThinningBorderExtension';]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
+    <Method Name="IsEnumeratorValueEqual" Id="{ec0db215-6763-43a0-8d91-a36843c9b0b1}"
+      FolderPath="Customize\Protected\">
+      <Declaration><![CDATA[METHOD IsEnumeratorValueEqual : BOOL
+VAR_INPUT
+	Enumerator : I_KeyValueForwardEnumerator;
+END_VAR
+VAR
+	storedValue : ETcVnThinningBorderExtension;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[IF NOT Enumerator.TryGet(storedValue) THEN
+	RETURN;
+END_IF
+
+IsEnumeratorValueEqual := storedValue = activeData;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="MakeReferenceTo" Id="{ecad56c8-90e7-4475-b80f-2a2a73219f70}"
+      FolderPath="Customize\">
+      <Declaration><![CDATA[METHOD PUBLIC MakeReferenceTo
+VAR_INPUT
+	ReferenceTarget : REFERENCE TO ETcVnThinningBorderExtension;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[activeData REF= ReferenceTarget;
+SetBaseDatatypeReference();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="SetBaseDatatypeReference" Id="{344616a6-1d93-48f3-986f-c3495d94bac1}"
+      FolderPath="Core\Protected\">
+      <Declaration><![CDATA[METHOD PROTECTED SetBaseDatatypeReference
+VAR_INPUT
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[enumBaseDatatype.MakeReferenceTo(activeData);]]></ST>
+      </Implementation>
+    </Method>
+    <Property Name="Size" Id="{7281e3da-0f46-490d-a12f-327eaf36a7b7}" FolderPath="Core\">
+      <Declaration><![CDATA[PROPERTY PUBLIC Size : UDINT]]></Declaration>
+      <Get Name="Get" Id="{64d13f19-6f89-4458-98b2-f483e3c0627f}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[Size := SIZEOF(activeData);]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
+    <Method Name="TryMakeReferenceTo" Id="{8dd5b212-a820-4293-9bca-30cab18f0b01}"
+      FolderPath="Customize\">
+      <Declaration><![CDATA[METHOD TryMakeReferenceTo : BOOL
+VAR_INPUT
+	Target : I_Datatype;
+END_VAR
+VAR
+	pTargetData : POINTER TO ETcVnThinningBorderExtension;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[IF NOT IsEquivalentTo(Target) THEN
+	RETURN;
+END_IF
+
+pTargetData := Target.Address;
+activeData REF= pTargetData^;
+SetBaseDatatypeReference();
+TryMakeReferenceTo := TRUE;]]></ST>
+      </Implementation>
+    </Method>
+    <Property Name="Value" Id="{99f15573-6316-49cc-b63d-5d743f3737e9}" FolderPath="Customize\">
+      <Declaration><![CDATA[PROPERTY PUBLIC Value : ETcVnThinningBorderExtension]]></Declaration>
+      <Get Name="Get" Id="{4d4cc409-800e-4a59-87c4-f84cbb99ec5c}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[Value := activeData;]]></ST>
+        </Implementation>
+      </Get>
+      <Set Name="Set" Id="{5eac7bb3-733a-4bb8-a93d-01e3b6c0df2b}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[activeData := Value;]]></ST>
+        </Implementation>
+      </Set>
+    </Property>
+  </POU>
+</TcPlcObject>
