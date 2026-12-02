@@ -8,6 +8,7 @@
   - `Vision/Image Analysis/F_VN_ExtractSkeletonChains` and `F_VN_ExtractSkeletonChainsExp`: the skeleton as ordered point chains (`Vector_Vector_TcVnPoint2_DINT`) with per-point thickness (`Vector_Vector_REAL`). Exp adds chain lengths, closed flags and component indices, and the output mode, thickness bound, noise filter, spur pruning, border extension and distance type.
   - `Vision/Geometric and Coordinate Transformations/Calibration/F_VN_CreateUndistortionMaps` and `F_VN_CreateUndistortionMapsExp` (Metrology 2D): remap maps which compensate lens distortion. Exp adds the new camera matrix and the map 1 type (INT with 2 channels, or REAL with 1 or 2).
 - added the 5.11 enums `ETcVnSkeletonOutputMode`, `ETcVnThinningBorderExtension` and `ETcVnStringEncoding`.
+- `ETcVnPixelPackMode` now offers `TCVN_PPM_MONO14P` (Mono14p or BayerXX14p, value 13). It had been left out on the belief that the library did not define it; the installed 5.11.3.0 library (and 5.10.3.0) does. This clears the last gap in the API audit.
 - libTest references vision pack 0.15.0 and adds suites for the three enums and `Vision511Nodes_TestSuite` (thinning a bar, the main line of a bar, a ring kept closed, identity undistortion maps in REAL and fixed point).
 
 ## v0.14.0-beta — mobject-graph 0.20.0
