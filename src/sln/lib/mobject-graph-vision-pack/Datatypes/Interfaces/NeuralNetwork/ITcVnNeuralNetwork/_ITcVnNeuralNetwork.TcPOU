@@ -246,7 +246,7 @@ END_IF
 activeData := ipSource.Value;
 IF activeData <> 0 THEN
 	activeData.TcAddRef();
-END_IF
+END_IF]]></ST>
       </Implementation>
     </Method>
     <Method Name="TryDeserializeFrom" Id="{5570f6b1-f1f9-4e7a-88b7-69992be24d59}">
