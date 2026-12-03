@@ -40,7 +40,7 @@ END_VAR
 model := fake;
 worker.UseExecutor(executor);
 hr := F_VN_CreateImage(ipImage := image, nWidth := 4, nHeight := 4, ePixelType := TCVN_ET_USINT, nChannelNum := 1, hrPrev := S_OK);
-AssertTrue(Condition := worker.TrySubmit(Network := model, Image := image, OutputNames := 0, MaxExecutionMs := 1000, Ticket => ticket), Message := 'an idle worker should take a job');
+AssertTrue(Condition := worker.TrySubmit(Network := model, Image := image, OutputNames := 0, Ticket => ticket), Message := 'an idle worker should take a job');
 AssertTrue(Condition := ticket <> 0, Message := 'a queued job should get a ticket');
 AssertTrue(Condition := worker.IsQueued(ticket), Message := 'the job should wait for the worker$'s task');
 AssertEquals_UDINT(Expected := 2, Actual := fake.Count, Message := 'the queued job should hold its own reference to the model');
@@ -85,16 +85,16 @@ END_VAR
 model := fake;
 worker.UseExecutor(executor);
 hr := F_VN_CreateImage(ipImage := image, nWidth := 4, nHeight := 4, ePixelType := TCVN_ET_USINT, nChannelNum := 1, hrPrev := S_OK);
-AssertTrue(Condition := worker.TrySubmit(Network := model, Image := image, OutputNames := 0, MaxExecutionMs := 0, Ticket => ticket), Message := 'the first job should be taken');
+AssertTrue(Condition := worker.TrySubmit(Network := model, Image := image, OutputNames := 0, Ticket => ticket), Message := 'the first job should be taken');
 firstTicket := ticket;
-AssertFalse(Condition := worker.TrySubmit(Network := model, Image := image, OutputNames := 0, MaxExecutionMs := 0, Ticket => ticket), Message := 'a second job should wait while the first is queued');
+AssertFalse(Condition := worker.TrySubmit(Network := model, Image := image, OutputNames := 0, Ticket => ticket), Message := 'a second job should wait while the first is queued');
 worker.CyclicCall();
-AssertFalse(Condition := worker.TrySubmit(Network := model, Image := image, OutputNames := 0, MaxExecutionMs := 0, Ticket => ticket), Message := 'a second job should wait until the first result is collected');
+AssertFalse(Condition := worker.TrySubmit(Network := model, Image := image, OutputNames := 0, Ticket => ticket), Message := 'a second job should wait until the first result is collected');
 ticket := firstTicket;
 AssertTrue(Condition := worker.TryCollect(Ticket := ticket, Outputs => outputs, Result => result, ExecutionTimeMs => timeMs, Reason => reason), Message := 'the first result should be collected');
 outputs.TcRelease();
 outputs := 0;
-AssertTrue(Condition := worker.TrySubmit(Network := model, Image := image, OutputNames := 0, MaxExecutionMs := 0, Ticket => ticket), Message := 'the second job should be taken once the slot is free');
+AssertTrue(Condition := worker.TrySubmit(Network := model, Image := image, OutputNames := 0, Ticket => ticket), Message := 'the second job should be taken once the slot is free');
 AssertTrue(Condition := ticket <> firstTicket, Message := 'each job should get a new ticket');
 worker.CyclicCall();
 AssertTrue(Condition := worker.TryCollect(Ticket := ticket, Outputs => outputs, Result => result, ExecutionTimeMs => timeMs, Reason => reason), Message := 'the second result should be collected');
@@ -130,7 +130,7 @@ END_VAR
 model := fake;
 worker.UseExecutor(executor);
 hr := F_VN_CreateImage(ipImage := image, nWidth := 4, nHeight := 4, ePixelType := TCVN_ET_USINT, nChannelNum := 1, hrPrev := S_OK);
-worker.TrySubmit(Network := model, Image := image, OutputNames := 0, MaxExecutionMs := 0, Ticket => ticket);
+worker.TrySubmit(Network := model, Image := image, OutputNames := 0, Ticket => ticket);
 worker.Abandon(ticket);
 worker.CyclicCall();
 AssertEquals_UDINT(Expected := 0, Actual := executor.calls, Message := 'an abandoned job should not run');
@@ -167,7 +167,7 @@ END_VAR
 model := fake;
 worker.UseExecutor(executor);
 hr := F_VN_CreateImage(ipImage := image, nWidth := 4, nHeight := 4, ePixelType := TCVN_ET_USINT, nChannelNum := 1, hrPrev := S_OK);
-worker.TrySubmit(Network := model, Image := image, OutputNames := 0, MaxExecutionMs := 0, Ticket => ticket);
+worker.TrySubmit(Network := model, Image := image, OutputNames := 0, Ticket => ticket);
 executor.abandonWorker := worker;
 executor.abandonTicket := ticket;
 worker.CyclicCall();
@@ -205,7 +205,7 @@ END_VAR
 model := fake;
 worker.UseExecutor(executor);
 hr := F_VN_CreateImage(ipImage := image, nWidth := 4, nHeight := 4, ePixelType := TCVN_ET_USINT, nChannelNum := 1, hrPrev := S_OK);
-worker.TrySubmit(Network := model, Image := image, OutputNames := 0, MaxExecutionMs := 0, Ticket => ticket);
+worker.TrySubmit(Network := model, Image := image, OutputNames := 0, Ticket => ticket);
 worker.CyclicCall();
 worker.Abandon(ticket);
 AssertTrue(Condition := worker.State = E_NeuralNetworkJobState.IDLE, Message := 'abandoning a finished job should release its result and free the slot');
@@ -241,7 +241,7 @@ model := fake;
 worker.UseExecutor(executor);
 hr := F_VN_CreateImage(ipImage := image, nWidth := 4, nHeight := 4, ePixelType := TCVN_ET_USINT, nChannelNum := 1, hrPrev := S_OK);
 executor.resultToReturn := DWORD_TO_DINT(16#98110700);
-worker.TrySubmit(Network := model, Image := image, OutputNames := 0, MaxExecutionMs := 0, Ticket => ticket);
+worker.TrySubmit(Network := model, Image := image, OutputNames := 0, Ticket => ticket);
 worker.CyclicCall();
 AssertTrue(Condition := worker.TryCollect(Ticket := ticket, Outputs => outputs, Result => result, ExecutionTimeMs => timeMs, Reason => reason), Message := 'a failed job should still be collected');
 AssertEquals_DINT(Expected := DWORD_TO_DINT(16#98110700), Actual := result, Message := 'the failure should be passed on');
@@ -277,7 +277,7 @@ END_VAR
 model := fake;
 worker.UseExecutor(executor);
 hr := F_VN_CreateImage(ipImage := image, nWidth := 4, nHeight := 4, ePixelType := TCVN_ET_USINT, nChannelNum := 1, hrPrev := S_OK);
-worker.TrySubmit(Network := model, Image := image, OutputNames := 0, MaxExecutionMs := 0, Ticket => ticket);
+worker.TrySubmit(Network := model, Image := image, OutputNames := 0, Ticket => ticket);
 worker.CyclicCall();
 wrongTicket := ticket + 1;
 AssertFalse(Condition := worker.TryCollect(Ticket := wrongTicket, Outputs => outputs, Result => result, ExecutionTimeMs => timeMs, Reason => reason), Message := 'another ticket should not collect the result');
@@ -347,8 +347,8 @@ END_VAR
 model := fake;
 worker.UseExecutor(executor);
 hr := F_VN_CreateImage(ipImage := image, nWidth := 4, nHeight := 4, ePixelType := TCVN_ET_USINT, nChannelNum := 1, hrPrev := S_OK);
-AssertFalse(Condition := worker.TrySubmit(Network := 0, Image := image, OutputNames := 0, MaxExecutionMs := 0, Ticket => ticket), Message := 'a job needs a model');
-AssertFalse(Condition := worker.TrySubmit(Network := model, Image := 0, OutputNames := 0, MaxExecutionMs := 0, Ticket => ticket), Message := 'a job needs an image');
+AssertFalse(Condition := worker.TrySubmit(Network := 0, Image := image, OutputNames := 0, Ticket => ticket), Message := 'a job needs a model');
+AssertFalse(Condition := worker.TrySubmit(Network := model, Image := 0, OutputNames := 0, Ticket => ticket), Message := 'a job needs an image');
 AssertTrue(Condition := worker.State = E_NeuralNetworkJobState.IDLE, Message := 'a refused job should leave the slot free');
 IF outputs <> 0 THEN
 	outputs.TcRelease();

@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.17.1-beta — no watchdog on the async inference
+
+- removed `maxExecutionMs` from `ExecuteNeuralNetwork_Async`, `MaxExecutionMs` from `NeuralNetworkWorker.TrySubmit`, and the worker's `LastFunctionsMonitored`. On the dev PLC (YOLOS-tiny), `F_VN_ExecuteNeuralNetwork_MO` ignored the Vision watchdog: a 500 ms limit let a 1234 ms run finish, so the parameter promised a bound it could not keep. `timeoutMs` is the bound. On a timeout the node gives up and the inference runs to the end in the model task, which then drops its result.
+- measured on the dev PLC with 0.17.0:
+  - YOLOS-tiny runs in 1146–1311 ms in NnTask.
+  - SqueezeImage turns the logits into [100,92], and F_VN_SoftMax then succeeds.
+  - one model run at the same time in the graph task and in NnTask gives identical results.
+  - router memory is steady across runs.
+- libTest references 0.17.1.
+
 ## v0.17.0-beta — run neural network inference in a model task
 
 - new node `Vision/Neural Network/ExecuteNeuralNetwork_Async` (an mobject-graph `AsyncNode`): the inference runs in the project's own slower task while the graph waits, so the graph task, which also serves the editor's ADS RPC, keeps its cycle. A YOLOS-tiny run takes 1.6–2.4 s on the dev PLC, so run inline it stalled RPC.

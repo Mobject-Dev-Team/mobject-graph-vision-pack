@@ -11,7 +11,6 @@ VAR_INPUT
 	Network : ITcVnNeuralNetwork;
 	Image : ITcVnImage; // the worker takes its own reference: pass an image nothing else will write to
 	OutputNames : ITcVnContainer; // ContainerType_Vector_String_SINT, or 0 for every unconnected output
-	MaxExecutionMs : UDINT; // Vision watchdog limit for the inference, 0 for none
 END_VAR
 VAR_OUTPUT
 	Ticket : UDINT; // names the job in TryCollect, IsQueued and Abandon
@@ -27,7 +26,7 @@ VAR_OUTPUT
 	Outputs : ITcVnContainer; // the output images; the caller now owns this reference
 	Result : HRESULT; // F_VN_ExecuteNeuralNetwork_MO's result
 	ExecutionTimeMs : REAL; // the inference alone
-	Reason : T_MAXSTRING; // set when the worker did not run the job or the watchdog stopped it
+	Reason : T_MAXSTRING; // set when the worker did not run the job
 END_VAR
 ]]></Declaration>
     </Method>

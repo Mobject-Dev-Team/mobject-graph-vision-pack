@@ -15,8 +15,9 @@
 // with one output. A 3-D output such as [1,100,92] needs SqueezeImage (or F_VN_ReshapeImage) before
 // 2-D functions such as F_VN_SoftMax or F_VN_GetImageWidth.
 //
-// maxExecutionMs bounds the inference itself (the Vision watchdog); timeoutMs bounds the whole wait,
-// including waiting for another node's inference to finish. The input image is copied when the
+// timeoutMs bounds the whole wait, including waiting for another node's inference to finish. On
+// a timeout the inference itself still runs to the end in the model task (Tc3_Vision cannot stop
+// it) and its result is dropped. The input image is copied when the
 // node starts, so later runs of the graph never change what the model sees.
 FUNCTION_BLOCK Node_ExecuteNeuralNetwork_Async EXTENDS AsyncNode
 VAR
@@ -24,7 +25,6 @@ VAR
 	ipSrcImage : _ITcVnImage;
 	hrPrev : _HRESULT(S_OK);
 	outputNames : _STRING(''); // parameter
-	maxExecutionMs : _UDINT(5000); // parameter
 	ipDestImages : _ITcVnContainer;
 	ipDestImage : _ITcVnImage;
 	executionTimeMs : _REAL(0.0);
@@ -68,7 +68,6 @@ END_VAR
 AddInput('ipSrcImage', ipSrcImage);
 AddInput('hrPrev', hrPrev);
 AddParameter('outputNames', outputNames);
-AddParameter('maxExecutionMs', maxExecutionMs);
 AddOutput('ipDestImages', ipDestImages);
 AddOutput('ipDestImage', ipDestImage);
 AddOutput('executionTimeMs', executionTimeMs);
@@ -207,7 +206,6 @@ ReleaseJob();]]></ST>
 	Network := ipNeuralNetwork.Value,
 	Image := jobImage,
 	OutputNames := jobOutputNames,
-	MaxExecutionMs := maxExecutionMs.Value,
 	Ticket => ticket) THEN
 	submitted := TRUE;
 	ReleaseJob(); // the worker holds its own references now

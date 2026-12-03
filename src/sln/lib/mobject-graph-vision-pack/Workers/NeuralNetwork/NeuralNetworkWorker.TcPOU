@@ -25,8 +25,9 @@
 // image, and hands the output container's reference to the node that collects it. Results of an
 // abandoned job (the node timed out, or its graph was stopped) are released when they arrive.
 //
-// A running inference cannot be interrupted except by the Vision watchdog (MaxExecutionMs), so a
-// PLC stop or online change waits for it to finish, as it would for any long task cycle.
+// A running inference cannot be interrupted: F_VN_ExecuteNeuralNetwork_MO ignores the Vision watchdog
+// (measured on the dev PLC, 0.17.0). A node that times out abandons its job, which still runs to
+// the end. A PLC stop or online change waits for it, as it would for any long task cycle.
 FUNCTION_BLOCK NeuralNetworkWorker IMPLEMENTS I_NeuralNetworkWorker
 VAR
 	_lock : BOOL; // TestAndSet: held only while one side changes the slot's state
@@ -38,7 +39,6 @@ VAR
 	_network : ITcVnNeuralNetwork;
 	_image : ITcVnImage;
 	_outputNames : ITcVnContainer;
-	_maxExecutionMs : UDINT;
 	// the result: written by the worker while RUNNING, read by the node side while DONE
 	_outputs : ITcVnContainer;
 	_result : HRESULT;
@@ -50,7 +50,6 @@ VAR
 	_executor : I_NeuralNetworkExecutor;
 	defaultExecutor : NeuralNetworkExecutor;
 	cpuCounter : GETCPUCOUNTER;
-	_lastFunctionsMonitored : ULINT;
 	// router memory, read between jobs
 	_minFreeMemoryMB : UDINT := 400;
 	router : FB_GetRouterStatusInfo;
@@ -60,7 +59,6 @@ VAR
 END_VAR
 VAR CONSTANT
 	MEMORY_CHECK_CYCLES : UDINT := 50; // cycles between router memory reads while idle
-	MAX_WATCHDOG_MS : UDINT := 2000000; // tStop is a DINT of microseconds
 END_VAR
 ]]></Declaration>
     <Implementation>
@@ -93,7 +91,6 @@ VAR_INPUT
 	Network : ITcVnNeuralNetwork;
 	Image : ITcVnImage; // the worker takes its own reference: pass an image nothing else will write to
 	OutputNames : ITcVnContainer; // ContainerType_Vector_String_SINT, or 0 for every unconnected output
-	MaxExecutionMs : UDINT; // Vision watchdog limit for the inference, 0 for none
 END_VAR
 VAR_OUTPUT
 	Ticket : UDINT; // names the job in TryCollect, IsQueued and Abandon
@@ -125,7 +122,6 @@ _outputNames := OutputNames;
 IF _outputNames <> 0 THEN
 	_outputNames.TcAddRef();
 END_IF
-_maxExecutionMs := MaxExecutionMs;
 _state := E_NeuralNetworkJobState.QUEUED;
 _lock := FALSE;
 Ticket := _ticket;
@@ -141,7 +137,7 @@ VAR_OUTPUT
 	Outputs : ITcVnContainer; // the output images; the caller now owns this reference
 	Result : HRESULT; // F_VN_ExecuteNeuralNetwork_MO's result
 	ExecutionTimeMs : REAL; // the inference alone
-	Reason : T_MAXSTRING; // set when the worker did not run the job or the watchdog stopped it
+	Reason : T_MAXSTRING; // set when the worker did not run the job
 END_VAR
 ]]></Declaration>
       <Implementation>
@@ -244,24 +240,12 @@ Publish();]]></ST>
     <Method Name="Run" Id="{08e13876-ee91-4333-8a35-a2269ee92785}">
       <Declaration><![CDATA[METHOD PRIVATE Run
 VAR
-	watchdogOn : BOOL;
-	hrWatchdog : HRESULT;
-	hrStop : HRESULT;
 	startTicks : ULINT;
 	endTicks : ULINT;
-	functionsMonitored : ULINT;
-	fractionProcessed : UDINT;
-	restUs : DINT;
 END_VAR
 ]]></Declaration>
       <Implementation>
-        <ST><![CDATA[watchdogOn := _maxExecutionMs > 0;
-IF watchdogOn THEN
-	hrWatchdog := F_VN_StartRelWatchdog(
-		tStop := UDINT_TO_DINT(MIN(_maxExecutionMs, MAX_WATCHDOG_MS) * 1000),
-		hrPrev := S_OK);
-END_IF
-startTicks := Ticks();
+        <ST><![CDATA[startTicks := Ticks();
 _result := _executor.Execute(
 	Network := _network,
 	Image := _image,
@@ -270,19 +254,6 @@ _result := _executor.Execute(
 endTicks := Ticks();
 IF endTicks > startTicks THEN
 	_executionTimeMs := ULINT_TO_REAL(endTicks - startTicks) / 10000.0; // 100 ns ticks
-END_IF
-IF watchdogOn THEN
-	hrStop := F_VN_StopWatchdog(
-		hrStartWatchdog := hrWatchdog,
-		nFunctionsMonitored => functionsMonitored,
-		nFractionProcessed => fractionProcessed,
-		tRest => restUs);
-	_lastFunctionsMonitored := functionsMonitored;
-	IF FAILED(_result) AND restUs < 0 THEN
-		_reason := CONCAT(CONCAT(CONCAT(CONCAT('The model took longer than maxExecutionMs (',
-			UDINT_TO_STRING(_maxExecutionMs)), ' ms) and the Vision watchdog stopped it after '),
-			REAL_TO_STRING(_executionTimeMs)), ' ms');
-	END_IF
 END_IF]]></ST>
       </Implementation>
     </Method>
@@ -453,18 +424,6 @@ END_VAR
         <Implementation>
           <ST><![CDATA[// the last figure read, 0 before the first read
 FreeMemoryMB := _freeMemoryMB;]]></ST>
-        </Implementation>
-      </Get>
-    </Property>
-    <Property Name="LastFunctionsMonitored" Id="{2f88cc75-8369-4794-a0a2-fb87e57cd682}">
-      <Declaration><![CDATA[PROPERTY PUBLIC LastFunctionsMonitored : ULINT]]></Declaration>
-      <Get Name="Get" Id="{1b988ed0-bd8d-4a38-9bb6-b08c42d00e98}">
-        <Declaration><![CDATA[VAR
-END_VAR
-]]></Declaration>
-        <Implementation>
-          <ST><![CDATA[// from F_VN_StopWatchdog after the last run: 0 means the inference ignores the Vision watchdog
-LastFunctionsMonitored := _lastFunctionsMonitored;]]></ST>
         </Implementation>
       </Get>
     </Property>
