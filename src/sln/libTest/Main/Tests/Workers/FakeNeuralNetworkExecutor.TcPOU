@@ -1,0 +1,44 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.18">
+  <POU Name="FakeNeuralNetworkExecutor" Id="{45efcf9c-00f6-4ec8-93d6-e5c634428e08}" SpecialFunc="None">
+    <Declaration><![CDATA[// Stands in for F_VN_ExecuteNeuralNetwork_MO in NeuralNetworkWorker tests: counts calls, returns
+// resultToReturn, and on success hands back a real (empty) image container. It can also abandon a
+// job from inside the run, as a node side timing out mid-inference would.
+FUNCTION_BLOCK FakeNeuralNetworkExecutor IMPLEMENTS I_NeuralNetworkExecutor
+VAR
+	calls : UDINT;
+	resultToReturn : HRESULT := S_OK;
+	abandonWorker : I_NeuralNetworkWorker; // set, with abandonTicket, to abandon the job mid-run
+	abandonTicket : UDINT;
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[]]></ST>
+    </Implementation>
+    <Method Name="Execute" Id="{12e5c6b1-5304-40da-8cf1-5d2b3b05104f}">
+      <Declaration><![CDATA[METHOD Execute : HRESULT
+VAR_INPUT
+	Network : ITcVnNeuralNetwork;
+	Image : ITcVnImage;
+	OutputNames : ITcVnContainer;
+	Outputs : REFERENCE TO ITcVnContainer;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[calls := calls + 1;
+IF abandonWorker <> 0 THEN
+	abandonWorker.Abandon(abandonTicket);
+END_IF
+IF FAILED(resultToReturn) THEN
+	Execute := resultToReturn;
+	RETURN;
+END_IF
+Execute := F_VN_CreateContainer(
+	ipContainer := Outputs,
+	nTypeGuid := ContainerType_Vector_ITcVnImage,
+	nElementNum := 0,
+	hrPrev := S_OK);]]></ST>
+      </Implementation>
+    </Method>
+  </POU>
+</TcPlcObject>

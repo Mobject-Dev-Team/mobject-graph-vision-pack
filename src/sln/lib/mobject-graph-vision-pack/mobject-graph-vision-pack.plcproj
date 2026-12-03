@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <PropertyGroup>
     <FileVersion>1.0.0.0</FileVersion>
@@ -19,7 +19,7 @@
     <Company>mobject</Company>
     <Released>false</Released>
     <Title>mobject-graph-vision-pack</Title>
-    <ProjectVersion>0.16.3</ProjectVersion>
+    <ProjectVersion>0.17.0</ProjectVersion>
     <DefaultNamespace>mobject-graph-vision-pack</DefaultNamespace>
     <Placeholder>mobject-graph-vision-pack</Placeholder>
     <Author>mobject dev team</Author>
@@ -134,6 +134,8 @@
     <Folder Include="Nodes\Miscellaneous" />
     <Folder Include="Nodes\Constants" />
     <Folder Include="Nodes\Neural Network" />
+    <Folder Include="Workers" />
+    <Folder Include="Workers\NeuralNetwork" />
     <Folder Include="Nodes\Helpers" />
     <Folder Include="Nodes\OCR" />
     <Folder Include="Nodes\Texture Analysis" />
@@ -3638,6 +3640,27 @@
     <Compile Include="Nodes\Neural Network\Node_F_VN_SoftMax.TcPOU">
       <SubType>Code</SubType>
       <ExcludeFromBuild>false</ExcludeFromBuild>
+    </Compile>
+    <Compile Include="Nodes\Neural Network\Node_ExecuteNeuralNetwork_Async.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Nodes\Neural Network\Node_SqueezeImage.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Workers\NeuralNetwork\E_NeuralNetworkJobState.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Workers\NeuralNetwork\I_NeuralNetworkExecutor.TcIO">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Workers\NeuralNetwork\I_NeuralNetworkWorker.TcIO">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Workers\NeuralNetwork\NeuralNetworkExecutor.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Workers\NeuralNetwork\NeuralNetworkWorker.TcPOU">
+      <SubType>Code</SubType>
     </Compile>
     <Compile Include="Nodes\OCR\Node_F_VN_OCR.TcPOU">
       <SubType>Code</SubType>

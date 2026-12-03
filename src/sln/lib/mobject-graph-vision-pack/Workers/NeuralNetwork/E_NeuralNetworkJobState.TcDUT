@@ -1,0 +1,18 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.18">
+  <DUT Name="E_NeuralNetworkJobState" Id="{1162eec6-c350-48cd-9084-09c0a10b834e}">
+    <Declaration><![CDATA[{attribute 'qualified_only'}
+{attribute 'strict'}
+// Where NeuralNetworkWorker's one job slot is. Each state has one owner, which alone may touch the
+// slot's job or result fields; the state itself only changes under the worker's lock.
+TYPE E_NeuralNetworkJobState :
+(
+	IDLE := 0, // free: a node may queue a job (PLC task side)
+	QUEUED, // a job waits for the worker's task to take it (owned by the worker)
+	RUNNING, // the worker's task is running it (owned by the worker)
+	DONE // the result waits for its node to collect it (PLC task side)
+);
+END_TYPE
+]]></Declaration>
+  </DUT>
+</TcPlcObject>

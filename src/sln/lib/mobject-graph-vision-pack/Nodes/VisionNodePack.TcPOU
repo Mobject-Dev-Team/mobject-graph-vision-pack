@@ -1160,6 +1160,8 @@ VAR
 	node_F_VN_Sigmoid : Node_F_VN_Sigmoid;
 	node_F_VN_SigmoidExp : Node_F_VN_SigmoidExp;
 	node_F_VN_SoftMax : Node_F_VN_SoftMax;
+	node_SqueezeImage : Node_SqueezeImage;
+	node_ExecuteNeuralNetwork_Async : Node_ExecuteNeuralNetwork_Async; // runs in the model task (NeuralNetworkWorker)
 	
 END_VAR
 ]]></Declaration>
@@ -2325,8 +2327,20 @@ NodeFactory.AddNodeAsPrototype('Vision/Neural Network/F_VN_ReshapeImage', node_F
 NodeFactory.AddNodeAsPrototype('Vision/Neural Network/F_VN_Sigmoid', node_F_VN_Sigmoid);
 NodeFactory.AddNodeAsPrototype('Vision/Neural Network/F_VN_SigmoidExp', node_F_VN_SigmoidExp);
 NodeFactory.AddNodeAsPrototype('Vision/Neural Network/F_VN_SoftMax', node_F_VN_SoftMax);
+NodeFactory.AddNodeAsPrototype('Vision/Neural Network/SqueezeImage', node_SqueezeImage);
+NodeFactory.AddNodeAsPrototype('Vision/Neural Network/ExecuteNeuralNetwork_Async', node_ExecuteNeuralNetwork_Async);
 
 ]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="UseNeuralNetworkWorker" Id="{42256775-9750-4558-84bf-1f7bcebf6e28}">
+      <Declaration><![CDATA[METHOD PUBLIC UseNeuralNetworkWorker
+VAR_INPUT
+	Worker : I_NeuralNetworkWorker;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[node_ExecuteNeuralNetwork_Async.Initialize(Worker);]]></ST>
       </Implementation>
     </Method>
   </POU>

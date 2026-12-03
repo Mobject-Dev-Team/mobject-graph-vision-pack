@@ -1,0 +1,19 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.18">
+  <Itf Name="I_NeuralNetworkExecutor" Id="{cc0bf91a-128c-473f-89d9-378427afc983}">
+    <Declaration><![CDATA[// What NeuralNetworkWorker calls to run one job. NeuralNetworkExecutor is the real one; tests
+// give the worker a fake through UseExecutor.
+INTERFACE I_NeuralNetworkExecutor
+]]></Declaration>
+    <Method Name="Execute" Id="{6fa5372b-7dcc-41a4-9d8a-3c5abc12a9fc}">
+      <Declaration><![CDATA[METHOD Execute : HRESULT
+VAR_INPUT
+	Network : ITcVnNeuralNetwork;
+	Image : ITcVnImage;
+	OutputNames : ITcVnContainer; // ContainerType_Vector_String_SINT, or 0 for every unconnected output
+	Outputs : REFERENCE TO ITcVnContainer; // 0 on entry; receives a new container of output images
+END_VAR
+]]></Declaration>
+    </Method>
+  </Itf>
+</TcPlcObject>

@@ -1,0 +1,154 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.18">
+  <POU Name="Node_SqueezeImage" Id="{b91fbb2c-168f-4a85-8649-2960bb01d690}" SpecialFunc="None">
+    <Declaration><![CDATA[{attribute 'linkalways'}
+{attribute 'no_explicit_call' := 'This FB is a CLASS and must be accessed using methods or properties'}
+{attribute 'enable_dynamic_creation'}
+// Drops size-1 dimensions from an N-D image, for neural network outputs such as YOLOS's logits
+// [1,100,92], which 2-D functions (F_VN_SoftMax, F_VN_GetImageWidth, ...) cannot read until they
+// are [100,92]. nAxis -1 (default) drops leading size-1 dimensions while more than 2 remain;
+// nAxis >= 0 drops exactly that dimension (0 = the first), which must have size 1. For any other
+// change of shape use F_VN_ReshapeImage.
+FUNCTION_BLOCK Node_SqueezeImage EXTENDS VisionNode
+VAR
+	ipSrcImage : _ITcVnImage;
+	nAxis : _DINT(-1); // parameter
+	hrPrev : _HRESULT(S_OK);
+	ipDestImage : _ITcVnImage;
+	aShape : _TcVnArray33_UDINT; // output: the shape it was given to ipDestImage, [0] = number of dimensions
+	hresult : _HRESULT(S_OK);
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[]]></ST>
+    </Implementation>
+    <Method Name="Clone" Id="{bd606068-8e74-4a58-9876-dd7b3dab65f0}">
+      <Declaration><![CDATA[METHOD PUBLIC Clone : I_Node
+VAR
+	pNode : POINTER TO Node_SqueezeImage;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[pNode := __NEW(Node_SqueezeImage);
+Clone := pNode^;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="FB_init" Id="{4b00d79e-c2f8-42d2-9be3-26dc8b64b6b5}">
+      <Declaration><![CDATA[METHOD FB_init : BOOL
+VAR_INPUT
+	bInitRetains : BOOL; // if TRUE, the retain variables are initialized (warm start / cold start)
+	bInCopyCode : BOOL;  // if TRUE, the instance afterwards gets moved into the copy code (online change)
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[AddInput('ipSrcImage', ipSrcImage);
+AddParameter('nAxis', nAxis);
+AddInput('hrPrev', hrPrev);
+AddOutput('ipDestImage', ipDestImage);
+AddOutput('aShape', aShape);
+AddOutput('hresult', hresult);]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="OnExecute" Id="{eb5b07e1-a34c-41a5-b2a5-0e202cce6f54}">
+      <Declaration><![CDATA[METHOD PROTECTED OnExecute
+VAR
+	shape : TcVnArray33_UDINT;
+	newShape : TcVnArray33_UDINT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[hresult.Value := F_VN_GetLayoutInfo(ipImage := ipSrcImage.Value, aLayoutInfo := shape, hrPrev := hrPrev.Value);
+IF FAILED(hresult.Value) THEN
+	RETURN;
+END_IF
+Squeeze(Shape := shape, NewShape := newShape);
+hresult.Value := F_VN_ReshapeImage(
+	ipSrcImage := ipSrcImage.Value,
+	ipDestImage := ipDestImage.Value,
+	aNewShape := newShape,
+	hrPrev := hresult.Value);
+aShape.Value := newShape;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="PreExecutionCheck" Id="{ef8345db-6812-4eac-91d9-049af7df623a}">
+      <Declaration><![CDATA[METHOD PUBLIC PreExecutionCheck
+VAR_INPUT
+	Check : I_PreExecutionChecks;
+END_VAR
+VAR
+	shape : TcVnArray33_UDINT;
+	axisIndex : UDINT;
+	axisIsValid : BOOL;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[Check.IsTrue(ipSrcImage.IsValid, 'ipSrcImage must contain an image');
+Check.IsTrue(ipSrcImage.HasChannelCount(1), 'ipSrcImage must have 1 channel');
+IF nAxis.Value < 0 OR NOT ipSrcImage.IsValid THEN
+	RETURN;
+END_IF
+IF FAILED(F_VN_GetLayoutInfo(ipImage := ipSrcImage.Value, aLayoutInfo := shape, hrPrev := S_OK)) THEN
+	RETURN; // OnExecute reports the error
+END_IF
+axisIndex := DINT_TO_UDINT(nAxis.Value) + 1;
+axisIsValid := axisIndex <= shape[0] AND_THEN shape[axisIndex] = 1 AND_THEN shape[0] > 1;
+Check.IsTrue(axisIsValid, CONCAT(CONCAT('nAxis must name a dimension of size 1 (0 = the first); the shape is [', ShapeToString(shape)), ']'));]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="Squeeze" Id="{7b2d8e3e-5226-4270-9d98-cce084064757}">
+      <Declaration><![CDATA[METHOD PRIVATE Squeeze
+VAR_IN_OUT
+	Shape : TcVnArray33_UDINT;
+	NewShape : TcVnArray33_UDINT;
+END_VAR
+VAR
+	dims : UDINT;
+	first : UDINT;
+	axisIndex : UDINT;
+	i : UDINT;
+	n : UDINT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[dims := MIN(Shape[0], 32);
+IF nAxis.Value < 0 THEN
+	first := 1;
+	WHILE dims - first + 1 > 2 AND_THEN Shape[first] = 1 DO
+		first := first + 1;
+	END_WHILE
+	FOR i := first TO dims DO
+		n := n + 1;
+		NewShape[n] := Shape[i];
+	END_FOR
+ELSE
+	axisIndex := DINT_TO_UDINT(nAxis.Value) + 1;
+	FOR i := 1 TO dims DO
+		IF i <> axisIndex THEN
+			n := n + 1;
+			NewShape[n] := Shape[i];
+		END_IF
+	END_FOR
+END_IF
+NewShape[0] := n;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="ShapeToString" Id="{cf8e79c5-9906-45fb-9349-69500450cb47}">
+      <Declaration><![CDATA[METHOD PRIVATE ShapeToString : T_MAXSTRING
+VAR_IN_OUT
+	Shape : TcVnArray33_UDINT;
+END_VAR
+VAR
+	i : UDINT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[FOR i := 1 TO MIN(Shape[0], 32) DO
+	IF i > 1 THEN
+		ShapeToString := CONCAT(ShapeToString, ',');
+	END_IF
+	ShapeToString := CONCAT(ShapeToString, UDINT_TO_STRING(Shape[i]));
+END_FOR]]></ST>
+      </Implementation>
+    </Method>
+  </POU>
+</TcPlcObject>
