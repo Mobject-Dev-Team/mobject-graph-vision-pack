@@ -1,0 +1,40 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.18">
+  <POU Name="InputDataCapture" Id="{b1df9b32-9817-47ff-8c5d-e709fb30a470}" SpecialFunc="None">
+    <Declaration><![CDATA[{attribute 'no_explicit_call' := 'This FB is a CLASS and must be accessed using methods or properties'}
+// Reads an input port's data without changing the port. InputPort.TryConnectTo(Source) asks the
+// source to bind the port's data and connects only if it agrees; this source keeps the data it was
+// offered and declines, so the port stays exactly as it was (connected or not). VisionNode uses it
+// to read its 'hrPrev' input.
+FUNCTION_BLOCK InputDataCapture IMPLEMENTS I_LinkSource
+VAR
+	captured : I_Datatype;
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[]]></ST>
+    </Implementation>
+    <Method Name="TryHandleDataBindRequest" Id="{f7bd28dd-96e0-4386-bb6d-20cefc6891a3}">
+      <Declaration><![CDATA[METHOD PUBLIC TryHandleDataBindRequest : BOOL
+VAR_INPUT
+	Target : I_Datatype;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[captured := Target;
+TryHandleDataBindRequest := FALSE; // never bind: the port must not change]]></ST>
+      </Implementation>
+    </Method>
+    <Property Name="Captured" Id="{2dddb290-f4e6-44ee-9114-edb86b9b0c2e}">
+      <Declaration><![CDATA[PROPERTY PUBLIC Captured : I_Datatype]]></Declaration>
+      <Get Name="Get" Id="{5e30ac3b-d48f-42ad-9792-c40962d3c562}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[Captured := captured;]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
+  </POU>
+</TcPlcObject>

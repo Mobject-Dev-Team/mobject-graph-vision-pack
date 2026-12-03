@@ -531,7 +531,12 @@ VAR_INPUT
 END_VAR
 ]]></Declaration>
       <Implementation>
-        <ST><![CDATA[AppendDetection := F_VN_AppendToContainer_TcVnRectangle_DINT(stElement := Rectangle, ipContainer := ipRectangles.Value, hrPrev := HrPrev);
+        <ST><![CDATA[// a box clipped away to nothing (wholly outside the source image) is not a detection
+IF Rectangle.nWidth <= 0 OR Rectangle.nHeight <= 0 THEN
+	AppendDetection := HrPrev;
+	RETURN;
+END_IF
+AppendDetection := F_VN_AppendToContainer_TcVnRectangle_DINT(stElement := Rectangle, ipContainer := ipRectangles.Value, hrPrev := HrPrev);
 AppendDetection := F_VN_AppendToContainer_REAL(fElement := Score, ipContainer := ipScores.Value, hrPrev := AppendDetection);
 AppendDetection := F_VN_AppendToContainer_DINT(nElement := ClassId, ipContainer := ipClassIds.Value, hrPrev := AppendDetection);]]></ST>
       </Implementation>

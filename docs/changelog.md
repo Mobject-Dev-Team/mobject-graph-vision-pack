@@ -4,7 +4,7 @@
 
 - fixed: a vision node whose own call failed showed no alarm. Its `hresult` output carried the code, but the node looked successful and downstream nodes only said their input image was missing.
   - `VisionNode` now binds a probe to each node's `hresult` output on its first run and raises mobject-graph's `FunctionFailedAlarm` when the result is FAILED, for example "F_VN_ReduceArg, Msg : INVALIDPARM, Code : 16#70B". This applies to every node with an `hresult` output.
-  - A failure passed on through `hrPrev` raises it too, with the same code: the base class can't read a node's `hrPrev` to tell the two cases apart.
+  - A failure that arrived through `hrPrev` doesn't raise it again: the node it came from already has. To read `hrPrev`, `VisionNode` uses `InputDataCapture`, a link source that captures the input port's data and declines to bind, so the port isn't changed.
 - fixed: `F_VN_ReduceArg`'s `eReduceType` defaulted to 0 (SUM), which `F_VN_ReduceArg` refuses with INVALIDPARM. It's now the `ETcVnReduceType` enum, defaulting to `TCVN_RT_REDUCE_MAX`, and the pre-execution check accepts only MAX or MIN. A graph saved with a number for it should be set again.
 - new node `Vision/Neural Network/DecodeDetections`: turns a detector's raw output into detections.
   - outputs:
@@ -21,6 +21,7 @@
     - `nInputWidth`/`nInputHeight` (640): the model's input size.
     - `nSourceWidth`/`nSourceHeight` (0 = stay in input pixels) with `bLetterbox` (TRUE undoes a centred letterbox, FALSE a stretch). Boxes are clipped to the source image.
   - a tensor in the wrong layout gives INCOMPATIBLE (16#9811070E).
+  - a box clipped away to nothing (wholly outside the source image) is dropped.
 - new node `Vision/Neural Network/DrawDetections`: draws a whole container of detections on a copy of `ipSrcImage`, so no loop is needed.
   - inputs: `ipRectangles`, plus optional `ipScores` and `ipClassIds`.
   - parameters:

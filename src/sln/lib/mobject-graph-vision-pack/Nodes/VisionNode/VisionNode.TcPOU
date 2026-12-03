@@ -10,6 +10,10 @@ VAR
 	hresultProbe : _HRESULT(S_OK);
 	hresultProbeTried : BOOL;
 	hresultProbeBound : BOOL;
+	// and its 'hrPrev' input, so a failure passed on from upstream doesn't raise here as well
+	hrPrevCapture : InputDataCapture;
+	hrPrevData : I_Datatype;
+	hrPrevProbe : _HRESULT(S_OK);
 END_VAR
 ]]></Declaration>
     <Implementation>
@@ -46,6 +50,7 @@ END_VAR
 METHOD PRIVATE VisionNodeRaiseIfCallFailed
 VAR
 	port : I_OutputPort;
+	inputPort : I_InputPort;
 	slash : INT;
 	functionName : T_MAXSTRING;
 END_VAR
@@ -54,15 +59,23 @@ END_VAR
         <ST><![CDATA[// Every F_VN_ node has an 'hresult' output. Bind a probe to it once (the port makes the probe a
 // reference to the node's own variable), then raise FunctionFailedAlarm when the call failed, so a
 // failed call shows as a red node with its code instead of an empty output. A node without an
-// 'hresult' output is left alone. A failure passed on through hrPrev raises here too, with the
-// same code as the node it came from.
+// 'hresult' output is left alone. A failure that arrived through 'hrPrev' is not raised again:
+// Tc3_Vision passes it on without running, and the node it came from has already raised it.
 IF NOT hresultProbeTried THEN
 	hresultProbeTried := TRUE;
 	IF OutputPorts.TryGetOutputPortByName('hresult', port) THEN
 		hresultProbeBound := port.TryHandleDataBindRequest(hresultProbe);
 	END_IF
+	IF InputPorts.TryGetInputPortByName('hrPrev', inputPort) THEN
+		inputPort.TryConnectTo(hrPrevCapture); // declines by design: the port is left as it was
+		hrPrevData := hrPrevCapture.Captured;
+	END_IF
 END_IF
 IF NOT hresultProbeBound OR_ELSE SUCCEEDED(hresultProbe.Value) THEN
+	RETURN;
+END_IF
+// re-pointed every time, because a link may have changed what hrPrev refers to
+IF hrPrevData <> 0 AND_THEN hrPrevProbe.TryMakeReferenceTo(hrPrevData) AND_THEN FAILED(hrPrevProbe.Value) THEN
 	RETURN;
 END_IF
 // 'Vision/Neural Network/F_VN_ReduceArg' -> 'F_VN_ReduceArg'
