@@ -1,0 +1,431 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.18">
+  <POU Name="NeuralNetworkWorker" Id="{aab09597-c03c-4bf5-adee-2d296bc8d7c8}" SpecialFunc="None">
+    <Declaration><![CDATA[{attribute 'no_explicit_call' := 'This FB is a CLASS and must be accessed using methods or properties'}
+// Runs neural network inference for ExecuteNeuralNetwork_Async nodes, in a task of its own.
+//
+// Graphs run in the PLC task, which also carries the mobject server's ADS RPC. An inference takes
+// from tens of milliseconds to seconds, so run inline it stalls that task and the editor's requests
+// time out. A library cannot create a task, so the project does:
+//   1. add a task below the graph task's priority (Vision Studio: NnTask, priority 20, 10 ms, no
+//      watchdog, since every inference overruns its cycle);
+//   2. declare a NeuralNetworkWorker in a program that task calls, and call CyclicCall every cycle:
+//        PROGRAM NN_TASK
+//        VAR worker : NeuralNetworkWorker; END_VAR
+//        worker.CyclicCall();
+//   3. give it to the vision pack in the graph task, before installing the pack:
+//        visionPack.UseNeuralNetworkWorker(NN_TASK.worker);
+// Without step 3 the async node fails with 'This PLC has no model task'.
+//
+// One job at a time: a second node waits (BUSY) until the slot is free. The two tasks share one
+// slot. A TestAndSet lock guards the slot's state and is held only for a few field copies, never
+// during the inference, so neither task ever waits on the other: a side that finds the lock taken
+// tries again next cycle. Each state has one owner (E_NeuralNetworkJobState), and only the owner
+// touches the job or result fields. The worker holds its own references to the job's model and
+// image, and hands the output container's reference to the node that collects it. Results of an
+// abandoned job (the node timed out, or its graph was stopped) are released when they arrive.
+//
+// A running inference cannot be interrupted: F_VN_ExecuteNeuralNetwork_MO ignores the Vision watchdog
+// (measured on the dev PLC, 0.17.0). A node that times out abandons its job, which still runs to
+// the end. A PLC stop or online change waits for it, as it would for any long task cycle.
+FUNCTION_BLOCK NeuralNetworkWorker IMPLEMENTS I_NeuralNetworkWorker
+VAR
+	_lock : BOOL; // TestAndSet: held only while one side changes the slot's state
+	_state : E_NeuralNetworkJobState;
+	_ticket : UDINT; // the job in the slot
+	_lastTicket : UDINT;
+	_abandonedTicket : UDINT; // written by the node side only: a job its node no longer wants
+	// the job: written by the node side while IDLE, read by the worker while QUEUED or RUNNING
+	_network : ITcVnNeuralNetwork;
+	_image : ITcVnImage;
+	_outputNames : ITcVnContainer;
+	// the result: written by the worker while RUNNING, read by the node side while DONE
+	_outputs : ITcVnContainer;
+	_result : HRESULT;
+	_executionTimeMs : REAL;
+	_reason : T_MAXSTRING;
+	_finished : BOOL; // the run has ended and the result waits to be published as DONE
+	// the worker
+	_cycles : UDINT;
+	_executor : I_NeuralNetworkExecutor;
+	defaultExecutor : NeuralNetworkExecutor;
+	cpuCounter : GETCPUCOUNTER;
+	// router memory, read between jobs
+	_minFreeMemoryMB : UDINT := 400;
+	router : FB_GetRouterStatusInfo;
+	_freeMemoryMB : UDINT;
+	freeMemoryKnown : BOOL;
+	memoryCheckCountdown : UDINT;
+END_VAR
+VAR CONSTANT
+	MEMORY_CHECK_CYCLES : UDINT := 50; // cycles between router memory reads while idle
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[]]></ST>
+    </Implementation>
+    <Method Name="CyclicCall" Id="{421cabad-1fb8-4a7a-b110-fedfc399a4b5}">
+      <Declaration><![CDATA[METHOD PUBLIC CyclicCall
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[// call every cycle from the worker's own task, never from the graph task
+_cycles := _cycles + 1;
+IF _executor = 0 THEN
+	_executor := defaultExecutor;
+END_IF
+CASE _state OF
+	E_NeuralNetworkJobState.IDLE:
+		RefreshFreeMemory();
+	E_NeuralNetworkJobState.QUEUED:
+		TakeAndRun();
+	E_NeuralNetworkJobState.RUNNING:
+		Publish(); // a result whose publish found the lock taken
+	E_NeuralNetworkJobState.DONE:
+		DropAbandoned();
+END_CASE]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TrySubmit" Id="{c9a0350c-9f2c-4fe1-8390-6586b4c4cc48}">
+      <Declaration><![CDATA[METHOD PUBLIC TrySubmit : BOOL
+VAR_INPUT
+	Network : ITcVnNeuralNetwork;
+	Image : ITcVnImage; // the worker takes its own reference: pass an image nothing else will write to
+	OutputNames : ITcVnContainer; // ContainerType_Vector_String_SINT, or 0 for every unconnected output
+END_VAR
+VAR_OUTPUT
+	Ticket : UDINT; // names the job in TryCollect, IsQueued and Abandon
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[// FALSE: the slot is busy (or the lock is taken this instant); try again next cycle
+IF Network = 0 OR Image = 0 THEN
+	RETURN;
+END_IF
+IF NOT TestAndSet(_lock) THEN
+	RETURN;
+END_IF
+DropAbandonedLocked();
+IF _state <> E_NeuralNetworkJobState.IDLE THEN
+	_lock := FALSE;
+	RETURN;
+END_IF
+_lastTicket := _lastTicket + 1;
+IF _lastTicket = 0 THEN
+	_lastTicket := 1; // 0 is never a ticket
+END_IF
+_ticket := _lastTicket;
+_network := Network;
+_network.TcAddRef();
+_image := Image;
+_image.TcAddRef();
+_outputNames := OutputNames;
+IF _outputNames <> 0 THEN
+	_outputNames.TcAddRef();
+END_IF
+_state := E_NeuralNetworkJobState.QUEUED;
+_lock := FALSE;
+Ticket := _ticket;
+TrySubmit := TRUE;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TryCollect" Id="{5a446882-cce8-48b3-a912-de11f6805c4b}">
+      <Declaration><![CDATA[METHOD PUBLIC TryCollect : BOOL
+VAR_INPUT
+	Ticket : UDINT; // from TrySubmit
+END_VAR
+VAR_OUTPUT
+	Outputs : ITcVnContainer; // the output images; the caller now owns this reference
+	Result : HRESULT; // F_VN_ExecuteNeuralNetwork_MO's result
+	ExecutionTimeMs : REAL; // the inference alone
+	Reason : T_MAXSTRING; // set when the worker did not run the job
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[IF Ticket = 0 THEN
+	RETURN;
+END_IF
+IF NOT TestAndSet(_lock) THEN
+	RETURN;
+END_IF
+IF _state <> E_NeuralNetworkJobState.DONE OR _ticket <> Ticket THEN
+	_lock := FALSE;
+	RETURN;
+END_IF
+Outputs := _outputs; // the reference moves to the caller
+_outputs := 0;
+Result := _result;
+ExecutionTimeMs := _executionTimeMs;
+Reason := _reason;
+_state := E_NeuralNetworkJobState.IDLE;
+_lock := FALSE;
+TryCollect := TRUE;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="Abandon" Id="{adab991a-fdec-4f81-855c-afdef7d1b5a4}">
+      <Declaration><![CDATA[METHOD PUBLIC Abandon
+VAR_INPUT
+	Ticket : UDINT; // from TrySubmit
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[// one aligned 32-bit write, and only the node side writes it: no lock needed. A queued job is
+// then skipped, a running one released when it finishes, a finished one released now.
+IF Ticket = 0 THEN
+	RETURN;
+END_IF
+_abandonedTicket := Ticket;
+DropAbandoned();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="IsQueued" Id="{6e2c7585-b039-4cef-848e-159eae54653f}">
+      <Declaration><![CDATA[METHOD PUBLIC IsQueued : BOOL
+VAR_INPUT
+	Ticket : UDINT; // from TrySubmit
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[// a snapshot: the worker may take the job the next moment
+IsQueued := Ticket <> 0 AND _state = E_NeuralNetworkJobState.QUEUED AND _ticket = Ticket;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="UseExecutor" Id="{abf47ce5-07e5-4082-94d1-63f1a6fd13e7}">
+      <Declaration><![CDATA[METHOD PUBLIC UseExecutor
+VAR_INPUT
+	Executor : I_NeuralNetworkExecutor; // 0 for the real one (F_VN_ExecuteNeuralNetwork_MO)
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[// for tests: run jobs with something other than F_VN_ExecuteNeuralNetwork_MO
+_executor := Executor;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TakeAndRun" Id="{ec6abc01-6736-4391-8a84-1c920efb26ad}">
+      <Declaration><![CDATA[METHOD PRIVATE TakeAndRun
+VAR
+	skip : BOOL;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[IF NOT TestAndSet(_lock) THEN
+	RETURN;
+END_IF
+IF _state <> E_NeuralNetworkJobState.QUEUED THEN
+	_lock := FALSE;
+	RETURN;
+END_IF
+skip := _abandonedTicket = _ticket;
+_state := E_NeuralNetworkJobState.RUNNING;
+_finished := FALSE;
+_lock := FALSE;
+// RUNNING: the job and result fields are the worker's alone until it publishes
+_outputs := 0;
+_result := S_OK;
+_executionTimeMs := 0;
+_reason := '';
+IF skip THEN
+	_reason := 'Abandoned before it ran';
+ELSIF freeMemoryKnown AND_THEN _freeMemoryMB < _minFreeMemoryMB THEN
+	_reason := CONCAT(CONCAT(CONCAT(CONCAT('Not enough router memory for inference (',
+		UDINT_TO_STRING(_freeMemoryMB)), ' MB free, the model task keeps '),
+		UDINT_TO_STRING(_minFreeMemoryMB)), ' MB in reserve)');
+ELSE
+	Run();
+END_IF
+ReleaseJob();
+_finished := TRUE;
+memoryCheckCountdown := 0; // read the memory again before the next job
+Publish();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="Run" Id="{08e13876-ee91-4333-8a35-a2269ee92785}">
+      <Declaration><![CDATA[METHOD PRIVATE Run
+VAR
+	startTicks : ULINT;
+	endTicks : ULINT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[startTicks := Ticks();
+_result := _executor.Execute(
+	Network := _network,
+	Image := _image,
+	OutputNames := _outputNames,
+	Outputs := _outputs);
+endTicks := Ticks();
+IF endTicks > startTicks THEN
+	_executionTimeMs := ULINT_TO_REAL(endTicks - startTicks) / 10000.0; // 100 ns ticks
+END_IF]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="Publish" Id="{89add03e-2330-427d-9f6a-dbbdd98a0a94}">
+      <Declaration><![CDATA[METHOD PRIVATE Publish
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[IF NOT _finished THEN
+	RETURN;
+END_IF
+IF NOT TestAndSet(_lock) THEN
+	RETURN; // the node side has it for a moment: publish next cycle
+END_IF
+IF _abandonedTicket = _ticket THEN
+	ReleaseOutputs(); // nobody is waiting for it
+	_state := E_NeuralNetworkJobState.IDLE;
+ELSE
+	_state := E_NeuralNetworkJobState.DONE;
+END_IF
+_finished := FALSE;
+_lock := FALSE;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="DropAbandoned" Id="{839c26dc-256b-499b-89c2-d139ceb193de}">
+      <Declaration><![CDATA[METHOD PRIVATE DropAbandoned
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[IF NOT TestAndSet(_lock) THEN
+	RETURN;
+END_IF
+DropAbandonedLocked();
+_lock := FALSE;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="DropAbandonedLocked" Id="{d77403fb-7f35-471e-9989-07c0f88fa7d9}">
+      <Declaration><![CDATA[METHOD PRIVATE DropAbandonedLocked
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[// caller holds the lock
+IF _state = E_NeuralNetworkJobState.DONE AND _abandonedTicket = _ticket THEN
+	ReleaseOutputs();
+	_state := E_NeuralNetworkJobState.IDLE;
+END_IF]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="ReleaseJob" Id="{f4a4df35-6176-4901-8737-b5e81bd90809}">
+      <Declaration><![CDATA[METHOD PRIVATE ReleaseJob
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[IF _network <> 0 THEN
+	_network.TcRelease();
+	_network := 0;
+END_IF
+IF _image <> 0 THEN
+	_image.TcRelease();
+	_image := 0;
+END_IF
+IF _outputNames <> 0 THEN
+	_outputNames.TcRelease();
+	_outputNames := 0;
+END_IF]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="ReleaseOutputs" Id="{74717494-146e-43d7-878a-54f01bd84333}">
+      <Declaration><![CDATA[METHOD PRIVATE ReleaseOutputs
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[IF _outputs <> 0 THEN
+	_outputs.TcRelease();
+	_outputs := 0;
+END_IF]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="RefreshFreeMemory" Id="{6fff5bd4-d7ee-4542-b270-8fc223dbdb1d}">
+      <Declaration><![CDATA[METHOD PRIVATE RefreshFreeMemory
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[// between jobs only: a job is refused, not started, when the router is short of memory
+IF memoryCheckCountdown > 0 AND NOT router.bBusy THEN
+	memoryCheckCountdown := memoryCheckCountdown - 1;
+	RETURN;
+END_IF
+router(sNetId := '', bExecute := TRUE, tTimeout := T#5S);
+IF router.bBusy THEN
+	RETURN;
+END_IF
+// an unreadable figure never blocks a job
+freeMemoryKnown := NOT router.bError;
+IF freeMemoryKnown THEN
+	_freeMemoryMB := DWORD_TO_UDINT(router.info.maxMemAvail / 1048576);
+END_IF
+router(sNetId := '', bExecute := FALSE);
+memoryCheckCountdown := MEMORY_CHECK_CYCLES;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="Ticks" Id="{46f2269d-3399-4b45-99fa-86609103e5df}">
+      <Declaration><![CDATA[METHOD PRIVATE Ticks : ULINT
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[// CPU counter in 100 ns ticks, as mobject-graph's AsyncTimer: DC time misbehaves on usermode runtimes
+cpuCounter();
+Ticks := SHL(DWORD_TO_ULINT(cpuCounter.cpuCntHiDW), 32) OR DWORD_TO_ULINT(cpuCounter.cpuCntLoDW);]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="FB_exit" Id="{24acb952-3ac9-4394-ae44-5f033103aed6}">
+      <Declaration><![CDATA[METHOD FB_exit : BOOL
+VAR_INPUT
+	bInCopyCode : BOOL; // if TRUE, the exit method is called for exiting an instance that is copied afterwards (online change).
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[IF bInCopyCode THEN
+	RETURN;
+END_IF
+ReleaseJob();
+ReleaseOutputs();]]></ST>
+      </Implementation>
+    </Method>
+    <Property Name="Cycles" Id="{1a596080-29f7-4de4-857d-efa2c3a7ecad}">
+      <Declaration><![CDATA[PROPERTY PUBLIC Cycles : UDINT]]></Declaration>
+      <Get Name="Get" Id="{df95c351-24e6-411c-a11a-2b6295284a38}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[// counts CyclicCall: a queued job with no count change means the worker's task is not running
+Cycles := _cycles;]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
+    <Property Name="State" Id="{e7a765cb-eb43-4138-b671-a8d01d281c13}">
+      <Declaration><![CDATA[PROPERTY PUBLIC State : E_NeuralNetworkJobState]]></Declaration>
+      <Get Name="Get" Id="{aac8fc32-1d85-422d-b090-0dab07916da2}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[State := _state;]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
+    <Property Name="MinFreeMemoryMB" Id="{2290ffec-410e-4a37-8e23-3802d0c46fd2}">
+      <Declaration><![CDATA[PROPERTY PUBLIC MinFreeMemoryMB : UDINT]]></Declaration>
+      <Get Name="Get" Id="{9dd997f7-a87e-45b8-98aa-8f392fc70205}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[MinFreeMemoryMB := _minFreeMemoryMB;]]></ST>
+        </Implementation>
+      </Get>
+      <Set Name="Set" Id="{6afdc745-22ee-4b75-bf31-7800c3c642d9}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[// a job is refused when less router memory than this is free (YOLOS-tiny needs ~200 MB to run)
+_minFreeMemoryMB := MinFreeMemoryMB;]]></ST>
+        </Implementation>
+      </Set>
+    </Property>
+    <Property Name="FreeMemoryMB" Id="{b6f718dc-0007-4953-add9-6c4cf13d6653}">
+      <Declaration><![CDATA[PROPERTY PUBLIC FreeMemoryMB : UDINT]]></Declaration>
+      <Get Name="Get" Id="{84220186-13d6-46f3-92b6-38e4dc5282dd}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[// the last figure read, 0 before the first read
+FreeMemoryMB := _freeMemoryMB;]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
+  </POU>
+</TcPlcObject>

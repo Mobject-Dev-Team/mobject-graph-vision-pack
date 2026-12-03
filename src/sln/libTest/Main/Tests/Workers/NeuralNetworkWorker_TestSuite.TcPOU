@@ -1,0 +1,363 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.18">
+  <POU Name="NeuralNetworkWorker_TestSuite" Id="{fe6a1b65-f709-4abf-9fbe-beaaf7b7f8ee}" SpecialFunc="None">
+    <Declaration><![CDATA[// NeuralNetworkWorker's job slot, driven from one task: CyclicCall stands in for the model task's
+// cycle, and FakeNeuralNetworkExecutor for the inference, so no model or licence is needed. The
+// handoff between two real tasks is tested on the PLC.
+FUNCTION_BLOCK NeuralNetworkWorker_TestSuite EXTENDS TcUnit.FB_TestSuite
+VAR
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[TestRunsAQueuedJobAndHandsOverTheResult();
+TestASecondJobWaitsForTheFirst();
+TestAJobAbandonedBeforeItRunsIsSkipped();
+TestAJobAbandonedWhileRunningIsReleasedWhenItEnds();
+TestAJobAbandonedAfterItRanIsReleased();
+TestAFailedInferenceIsReported();
+TestCollectNeedsTheJobsTicket();
+TestCyclesCountCyclicCalls();
+TestRefusesAJobWithoutModelOrImage();]]></ST>
+    </Implementation>
+    <Method Name="TestRunsAQueuedJobAndHandsOverTheResult" Id="{ae5ef158-58e5-4d04-a4e0-6e3a3edb1a48}">
+      <Declaration><![CDATA[METHOD TestRunsAQueuedJobAndHandsOverTheResult
+VAR
+	worker : NeuralNetworkWorker;
+	executor : FakeNeuralNetworkExecutor;
+	fake : FakeNeuralNetwork;
+	model : ITcVnNeuralNetwork;
+	image : ITcVnImage;
+	ticket : UDINT;
+	outputs : ITcVnContainer;
+	result : HRESULT;
+	timeMs : REAL;
+	reason : T_MAXSTRING;
+	hr : HRESULT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestRunsAQueuedJobAndHandsOverTheResult');
+model := fake;
+worker.UseExecutor(executor);
+hr := F_VN_CreateImage(ipImage := image, nWidth := 4, nHeight := 4, ePixelType := TCVN_ET_USINT, nChannelNum := 1, hrPrev := S_OK);
+AssertTrue(Condition := worker.TrySubmit(Network := model, Image := image, OutputNames := 0, Ticket => ticket), Message := 'an idle worker should take a job');
+AssertTrue(Condition := ticket <> 0, Message := 'a queued job should get a ticket');
+AssertTrue(Condition := worker.IsQueued(ticket), Message := 'the job should wait for the worker$'s task');
+AssertEquals_UDINT(Expected := 2, Actual := fake.Count, Message := 'the queued job should hold its own reference to the model');
+worker.CyclicCall();
+AssertEquals_UDINT(Expected := 1, Actual := executor.calls, Message := 'the worker$'s cycle should run the job once');
+AssertEquals_UDINT(Expected := 1, Actual := fake.Count, Message := 'the worker should release the model once the job has run');
+AssertTrue(Condition := worker.State = E_NeuralNetworkJobState.DONE, Message := 'the result should wait for its node');
+AssertTrue(Condition := worker.TryCollect(Ticket := ticket, Outputs => outputs, Result => result, ExecutionTimeMs => timeMs, Reason => reason), Message := 'the node should collect the result with its ticket');
+AssertTrue(Condition := outputs <> 0, Message := 'the node should get the output container');
+AssertEquals_DINT(Expected := S_OK, Actual := result, Message := 'the inference result should be passed on');
+AssertEquals_STRING(Expected := '', Actual := reason, Message := 'a job that ran should have no reason');
+AssertTrue(Condition := worker.State = E_NeuralNetworkJobState.IDLE, Message := 'collecting should free the slot');
+AssertEquals_UDINT(Expected := fake.addRefs, Actual := fake.releases, Message := 'every TcAddRef on the model should be matched by a TcRelease');
+IF outputs <> 0 THEN
+	outputs.TcRelease();
+END_IF
+IF image <> 0 THEN
+	image.TcRelease();
+END_IF
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestASecondJobWaitsForTheFirst" Id="{922f6a64-a1c4-4b37-a861-c604e15436ea}">
+      <Declaration><![CDATA[METHOD TestASecondJobWaitsForTheFirst
+VAR
+	worker : NeuralNetworkWorker;
+	executor : FakeNeuralNetworkExecutor;
+	fake : FakeNeuralNetwork;
+	model : ITcVnNeuralNetwork;
+	image : ITcVnImage;
+	ticket : UDINT;
+	outputs : ITcVnContainer;
+	result : HRESULT;
+	timeMs : REAL;
+	reason : T_MAXSTRING;
+	hr : HRESULT;
+	firstTicket : UDINT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestASecondJobWaitsForTheFirst');
+model := fake;
+worker.UseExecutor(executor);
+hr := F_VN_CreateImage(ipImage := image, nWidth := 4, nHeight := 4, ePixelType := TCVN_ET_USINT, nChannelNum := 1, hrPrev := S_OK);
+AssertTrue(Condition := worker.TrySubmit(Network := model, Image := image, OutputNames := 0, Ticket => ticket), Message := 'the first job should be taken');
+firstTicket := ticket;
+AssertFalse(Condition := worker.TrySubmit(Network := model, Image := image, OutputNames := 0, Ticket => ticket), Message := 'a second job should wait while the first is queued');
+worker.CyclicCall();
+AssertFalse(Condition := worker.TrySubmit(Network := model, Image := image, OutputNames := 0, Ticket => ticket), Message := 'a second job should wait until the first result is collected');
+ticket := firstTicket;
+AssertTrue(Condition := worker.TryCollect(Ticket := ticket, Outputs => outputs, Result => result, ExecutionTimeMs => timeMs, Reason => reason), Message := 'the first result should be collected');
+outputs.TcRelease();
+outputs := 0;
+AssertTrue(Condition := worker.TrySubmit(Network := model, Image := image, OutputNames := 0, Ticket => ticket), Message := 'the second job should be taken once the slot is free');
+AssertTrue(Condition := ticket <> firstTicket, Message := 'each job should get a new ticket');
+worker.CyclicCall();
+AssertTrue(Condition := worker.TryCollect(Ticket := ticket, Outputs => outputs, Result => result, ExecutionTimeMs => timeMs, Reason => reason), Message := 'the second result should be collected');
+AssertEquals_UDINT(Expected := 2, Actual := executor.calls, Message := 'both jobs should have run');
+AssertEquals_UDINT(Expected := 1, Actual := fake.Count, Message := 'the model should be back to the test$'s own reference');
+IF outputs <> 0 THEN
+	outputs.TcRelease();
+END_IF
+IF image <> 0 THEN
+	image.TcRelease();
+END_IF
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestAJobAbandonedBeforeItRunsIsSkipped" Id="{43d64777-2ff0-4746-bad4-f1eacaa029c1}">
+      <Declaration><![CDATA[METHOD TestAJobAbandonedBeforeItRunsIsSkipped
+VAR
+	worker : NeuralNetworkWorker;
+	executor : FakeNeuralNetworkExecutor;
+	fake : FakeNeuralNetwork;
+	model : ITcVnNeuralNetwork;
+	image : ITcVnImage;
+	ticket : UDINT;
+	outputs : ITcVnContainer;
+	result : HRESULT;
+	timeMs : REAL;
+	reason : T_MAXSTRING;
+	hr : HRESULT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestAJobAbandonedBeforeItRunsIsSkipped');
+model := fake;
+worker.UseExecutor(executor);
+hr := F_VN_CreateImage(ipImage := image, nWidth := 4, nHeight := 4, ePixelType := TCVN_ET_USINT, nChannelNum := 1, hrPrev := S_OK);
+worker.TrySubmit(Network := model, Image := image, OutputNames := 0, Ticket => ticket);
+worker.Abandon(ticket);
+worker.CyclicCall();
+AssertEquals_UDINT(Expected := 0, Actual := executor.calls, Message := 'an abandoned job should not run');
+AssertTrue(Condition := worker.State = E_NeuralNetworkJobState.IDLE, Message := 'an abandoned job should free the slot');
+AssertFalse(Condition := worker.TryCollect(Ticket := ticket, Outputs => outputs, Result => result, ExecutionTimeMs => timeMs, Reason => reason), Message := 'an abandoned job has no result to collect');
+AssertEquals_UDINT(Expected := 1, Actual := fake.Count, Message := 'an abandoned job should release the model');
+IF outputs <> 0 THEN
+	outputs.TcRelease();
+END_IF
+IF image <> 0 THEN
+	image.TcRelease();
+END_IF
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestAJobAbandonedWhileRunningIsReleasedWhenItEnds" Id="{a368b2ef-c3dc-4c33-b120-52f2e0afdd72}">
+      <Declaration><![CDATA[METHOD TestAJobAbandonedWhileRunningIsReleasedWhenItEnds
+VAR
+	worker : NeuralNetworkWorker;
+	executor : FakeNeuralNetworkExecutor;
+	fake : FakeNeuralNetwork;
+	model : ITcVnNeuralNetwork;
+	image : ITcVnImage;
+	ticket : UDINT;
+	outputs : ITcVnContainer;
+	result : HRESULT;
+	timeMs : REAL;
+	reason : T_MAXSTRING;
+	hr : HRESULT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestAJobAbandonedWhileRunningIsReleasedWhenItEnds');
+model := fake;
+worker.UseExecutor(executor);
+hr := F_VN_CreateImage(ipImage := image, nWidth := 4, nHeight := 4, ePixelType := TCVN_ET_USINT, nChannelNum := 1, hrPrev := S_OK);
+worker.TrySubmit(Network := model, Image := image, OutputNames := 0, Ticket => ticket);
+executor.abandonWorker := worker;
+executor.abandonTicket := ticket;
+worker.CyclicCall();
+AssertEquals_UDINT(Expected := 1, Actual := executor.calls, Message := 'the job was already running');
+AssertTrue(Condition := worker.State = E_NeuralNetworkJobState.IDLE, Message := 'a result nobody waits for should be released, freeing the slot');
+AssertFalse(Condition := worker.TryCollect(Ticket := ticket, Outputs => outputs, Result => result, ExecutionTimeMs => timeMs, Reason => reason), Message := 'an abandoned job has no result to collect');
+AssertEquals_UDINT(Expected := 1, Actual := fake.Count, Message := 'the model should be back to the test$'s own reference');
+IF outputs <> 0 THEN
+	outputs.TcRelease();
+END_IF
+IF image <> 0 THEN
+	image.TcRelease();
+END_IF
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestAJobAbandonedAfterItRanIsReleased" Id="{0f481269-1586-43fd-956a-d9974f84b9a3}">
+      <Declaration><![CDATA[METHOD TestAJobAbandonedAfterItRanIsReleased
+VAR
+	worker : NeuralNetworkWorker;
+	executor : FakeNeuralNetworkExecutor;
+	fake : FakeNeuralNetwork;
+	model : ITcVnNeuralNetwork;
+	image : ITcVnImage;
+	ticket : UDINT;
+	outputs : ITcVnContainer;
+	result : HRESULT;
+	timeMs : REAL;
+	reason : T_MAXSTRING;
+	hr : HRESULT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestAJobAbandonedAfterItRanIsReleased');
+model := fake;
+worker.UseExecutor(executor);
+hr := F_VN_CreateImage(ipImage := image, nWidth := 4, nHeight := 4, ePixelType := TCVN_ET_USINT, nChannelNum := 1, hrPrev := S_OK);
+worker.TrySubmit(Network := model, Image := image, OutputNames := 0, Ticket => ticket);
+worker.CyclicCall();
+worker.Abandon(ticket);
+AssertTrue(Condition := worker.State = E_NeuralNetworkJobState.IDLE, Message := 'abandoning a finished job should release its result and free the slot');
+AssertFalse(Condition := worker.TryCollect(Ticket := ticket, Outputs => outputs, Result => result, ExecutionTimeMs => timeMs, Reason => reason), Message := 'an abandoned job has no result to collect');
+IF outputs <> 0 THEN
+	outputs.TcRelease();
+END_IF
+IF image <> 0 THEN
+	image.TcRelease();
+END_IF
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestAFailedInferenceIsReported" Id="{a8feb501-a0d6-432f-8a3b-5e35cfbfb45a}">
+      <Declaration><![CDATA[METHOD TestAFailedInferenceIsReported
+VAR
+	worker : NeuralNetworkWorker;
+	executor : FakeNeuralNetworkExecutor;
+	fake : FakeNeuralNetwork;
+	model : ITcVnNeuralNetwork;
+	image : ITcVnImage;
+	ticket : UDINT;
+	outputs : ITcVnContainer;
+	result : HRESULT;
+	timeMs : REAL;
+	reason : T_MAXSTRING;
+	hr : HRESULT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestAFailedInferenceIsReported');
+model := fake;
+worker.UseExecutor(executor);
+hr := F_VN_CreateImage(ipImage := image, nWidth := 4, nHeight := 4, ePixelType := TCVN_ET_USINT, nChannelNum := 1, hrPrev := S_OK);
+executor.resultToReturn := DWORD_TO_DINT(16#98110700);
+worker.TrySubmit(Network := model, Image := image, OutputNames := 0, Ticket => ticket);
+worker.CyclicCall();
+AssertTrue(Condition := worker.TryCollect(Ticket := ticket, Outputs => outputs, Result => result, ExecutionTimeMs => timeMs, Reason => reason), Message := 'a failed job should still be collected');
+AssertEquals_DINT(Expected := DWORD_TO_DINT(16#98110700), Actual := result, Message := 'the failure should be passed on');
+AssertTrue(Condition := outputs = 0, Message := 'a failed job should hand over no outputs');
+IF outputs <> 0 THEN
+	outputs.TcRelease();
+END_IF
+IF image <> 0 THEN
+	image.TcRelease();
+END_IF
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestCollectNeedsTheJobsTicket" Id="{3a1f8a5f-9592-433f-a4af-9d72735ca94a}">
+      <Declaration><![CDATA[METHOD TestCollectNeedsTheJobsTicket
+VAR
+	worker : NeuralNetworkWorker;
+	executor : FakeNeuralNetworkExecutor;
+	fake : FakeNeuralNetwork;
+	model : ITcVnNeuralNetwork;
+	image : ITcVnImage;
+	ticket : UDINT;
+	outputs : ITcVnContainer;
+	result : HRESULT;
+	timeMs : REAL;
+	reason : T_MAXSTRING;
+	hr : HRESULT;
+	wrongTicket : UDINT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestCollectNeedsTheJobsTicket');
+model := fake;
+worker.UseExecutor(executor);
+hr := F_VN_CreateImage(ipImage := image, nWidth := 4, nHeight := 4, ePixelType := TCVN_ET_USINT, nChannelNum := 1, hrPrev := S_OK);
+worker.TrySubmit(Network := model, Image := image, OutputNames := 0, Ticket => ticket);
+worker.CyclicCall();
+wrongTicket := ticket + 1;
+AssertFalse(Condition := worker.TryCollect(Ticket := wrongTicket, Outputs => outputs, Result => result, ExecutionTimeMs => timeMs, Reason => reason), Message := 'another ticket should not collect the result');
+AssertFalse(Condition := worker.TryCollect(Ticket := 0, Outputs => outputs, Result => result, ExecutionTimeMs => timeMs, Reason => reason), Message := 'ticket 0 should never collect');
+AssertTrue(Condition := worker.TryCollect(Ticket := ticket, Outputs => outputs, Result => result, ExecutionTimeMs => timeMs, Reason => reason), Message := 'the job$'s own ticket should collect the result');
+IF outputs <> 0 THEN
+	outputs.TcRelease();
+END_IF
+IF image <> 0 THEN
+	image.TcRelease();
+END_IF
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestCyclesCountCyclicCalls" Id="{0c715254-fd07-41e7-8a95-b8c5f39c9641}">
+      <Declaration><![CDATA[METHOD TestCyclesCountCyclicCalls
+VAR
+	worker : NeuralNetworkWorker;
+	executor : FakeNeuralNetworkExecutor;
+	fake : FakeNeuralNetwork;
+	model : ITcVnNeuralNetwork;
+	image : ITcVnImage;
+	ticket : UDINT;
+	outputs : ITcVnContainer;
+	result : HRESULT;
+	timeMs : REAL;
+	reason : T_MAXSTRING;
+	hr : HRESULT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestCyclesCountCyclicCalls');
+model := fake;
+worker.UseExecutor(executor);
+hr := F_VN_CreateImage(ipImage := image, nWidth := 4, nHeight := 4, ePixelType := TCVN_ET_USINT, nChannelNum := 1, hrPrev := S_OK);
+AssertEquals_UDINT(Expected := 0, Actual := worker.Cycles, Message := 'a new worker has not cycled');
+worker.CyclicCall();
+worker.CyclicCall();
+AssertEquals_UDINT(Expected := 2, Actual := worker.Cycles, Message := 'Cycles should count CyclicCall');
+IF outputs <> 0 THEN
+	outputs.TcRelease();
+END_IF
+IF image <> 0 THEN
+	image.TcRelease();
+END_IF
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestRefusesAJobWithoutModelOrImage" Id="{5054274a-f3f5-4471-8ba4-3d2eb5411df2}">
+      <Declaration><![CDATA[METHOD TestRefusesAJobWithoutModelOrImage
+VAR
+	worker : NeuralNetworkWorker;
+	executor : FakeNeuralNetworkExecutor;
+	fake : FakeNeuralNetwork;
+	model : ITcVnNeuralNetwork;
+	image : ITcVnImage;
+	ticket : UDINT;
+	outputs : ITcVnContainer;
+	result : HRESULT;
+	timeMs : REAL;
+	reason : T_MAXSTRING;
+	hr : HRESULT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestRefusesAJobWithoutModelOrImage');
+model := fake;
+worker.UseExecutor(executor);
+hr := F_VN_CreateImage(ipImage := image, nWidth := 4, nHeight := 4, ePixelType := TCVN_ET_USINT, nChannelNum := 1, hrPrev := S_OK);
+AssertFalse(Condition := worker.TrySubmit(Network := 0, Image := image, OutputNames := 0, Ticket => ticket), Message := 'a job needs a model');
+AssertFalse(Condition := worker.TrySubmit(Network := model, Image := 0, OutputNames := 0, Ticket => ticket), Message := 'a job needs an image');
+AssertTrue(Condition := worker.State = E_NeuralNetworkJobState.IDLE, Message := 'a refused job should leave the slot free');
+IF outputs <> 0 THEN
+	outputs.TcRelease();
+END_IF
+IF image <> 0 THEN
+	image.TcRelease();
+END_IF
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+  </POU>
+</TcPlcObject>

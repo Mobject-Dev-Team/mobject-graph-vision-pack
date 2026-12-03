@@ -1,0 +1,54 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.18">
+  <Itf Name="I_NeuralNetworkWorker" Id="{96a5849c-d59b-4fee-bcbc-aeebfe503d9e}">
+    <Declaration><![CDATA[// The node side of NeuralNetworkWorker: queue a job, collect its result, or give it up.
+// Every method returns at once; none waits for the worker's task.
+INTERFACE I_NeuralNetworkWorker
+]]></Declaration>
+    <Method Name="TrySubmit" Id="{2487eb27-80fc-45aa-a5f5-92bc0cb90afa}">
+      <Declaration><![CDATA[METHOD TrySubmit : BOOL
+VAR_INPUT
+	Network : ITcVnNeuralNetwork;
+	Image : ITcVnImage; // the worker takes its own reference: pass an image nothing else will write to
+	OutputNames : ITcVnContainer; // ContainerType_Vector_String_SINT, or 0 for every unconnected output
+END_VAR
+VAR_OUTPUT
+	Ticket : UDINT; // names the job in TryCollect, IsQueued and Abandon
+END_VAR
+]]></Declaration>
+    </Method>
+    <Method Name="TryCollect" Id="{7b2572bb-7ac1-49f5-a0aa-4bea70cdf113}">
+      <Declaration><![CDATA[METHOD TryCollect : BOOL
+VAR_INPUT
+	Ticket : UDINT; // from TrySubmit
+END_VAR
+VAR_OUTPUT
+	Outputs : ITcVnContainer; // the output images; the caller now owns this reference
+	Result : HRESULT; // F_VN_ExecuteNeuralNetwork_MO's result
+	ExecutionTimeMs : REAL; // the inference alone
+	Reason : T_MAXSTRING; // set when the worker did not run the job
+END_VAR
+]]></Declaration>
+    </Method>
+    <Method Name="Abandon" Id="{4e1e8907-b1bc-4018-91d6-0ca3fe1de5eb}">
+      <Declaration><![CDATA[METHOD Abandon
+VAR_INPUT
+	Ticket : UDINT; // from TrySubmit
+END_VAR
+]]></Declaration>
+    </Method>
+    <Method Name="IsQueued" Id="{04373826-fdb9-4151-8532-ef53c7921853}">
+      <Declaration><![CDATA[METHOD IsQueued : BOOL
+VAR_INPUT
+	Ticket : UDINT; // from TrySubmit
+END_VAR
+]]></Declaration>
+    </Method>
+    <Property Name="Cycles" Id="{9f94fb46-5617-4a3a-a832-1601edc7c549}">
+      <Declaration><![CDATA[PROPERTY Cycles : UDINT]]></Declaration>
+      <Get Name="Get" Id="{97a74ee1-a79a-4f5e-9fbd-254c5ffa3d3f}">
+        <Declaration><![CDATA[]]></Declaration>
+      </Get>
+    </Property>
+  </Itf>
+</TcPlcObject>
