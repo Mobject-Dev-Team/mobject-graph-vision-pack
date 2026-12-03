@@ -1,0 +1,185 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
+  <POU Name="_E_DetectionFormat" Id="{0226f713-954c-42d2-a5ea-f9ed45adf74f}" SpecialFunc="None">
+    <Declaration><![CDATA[{attribute 'linkalways'} 
+{attribute 'no_explicit_call' := 'This FB is a CLASS and must be accessed using methods or properties'}
+{attribute 'enable_dynamic_creation'}
+FUNCTION_BLOCK _E_DetectionFormat EXTENDS EnumDatatypeBase
+VAR
+	localData : E_DetectionFormat;
+	activeData : REFERENCE TO E_DetectionFormat;
+	enumBaseDatatype : _DINT(localData);
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[]]></ST>
+    </Implementation>
+    <Folder Name="Core" Id="{b655b78e-e8b2-4937-b964-3473b07f9f16}">
+      <Folder Name="Protected" Id="{fe4f76bf-33ba-467e-bbbd-569a59f32d01}" />
+    </Folder>
+    <Folder Name="Customize" Id="{e6d71c58-65d3-4338-9ebe-76e1f7d99126}">
+      <Folder Name="Constructor" Id="{848f98e6-93f1-435e-b6c4-ce5695d6e77e}" />
+      <Folder Name="Private" Id="{98b7a56f-8bb7-4991-a95d-b2e2c95db158}" />
+      <Folder Name="Protected" Id="{58a17495-173f-46e2-b730-10b1e7f19068}" />
+    </Folder>
+    <Method Name="AddLocalEnumeration" Id="{5a38a840-07b3-4e6c-9cf6-003d8faacddf}" FolderPath="Customize\Private\">
+      <Declaration><![CDATA[METHOD PRIVATE AddLocalEnumeration
+VAR_INPUT
+	Enumeration : T_MAXSTRING;
+	Value : E_DetectionFormat;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[AddEnumeration(Enumeration, Value);
+]]></ST>
+      </Implementation>
+    </Method>
+    <Property Name="Address" Id="{19ee84e8-b77b-462d-b1e8-510580f39e3f}" FolderPath="Core\">
+      <Declaration><![CDATA[PROPERTY PUBLIC Address : PVOID]]></Declaration>
+      <Get Name="Get" Id="{11326098-065c-42a7-8ed4-fcc3470b8058}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[Address := ADR(activeData);]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
+    <Method Name="ClearReference" Id="{83489f06-404e-47df-a616-318c1bfd1b5e}" FolderPath="Core\">
+      <Declaration><![CDATA[METHOD PUBLIC ClearReference
+VAR_INPUT
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[activeData REF= localData;
+SetBaseDatatypeReference();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="Clone" Id="{8676f4a9-be4d-40b6-9105-51449d1a6710}" FolderPath="Customize\">
+      <Declaration><![CDATA[METHOD PUBLIC Clone : I_Datatype
+VAR
+    pClone : POINTER TO _E_DetectionFormat;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[pClone := __NEW(_E_DetectionFormat(InitialValue := Value));
+Clone := pClone^;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="FB_init" Id="{8b8da3e5-260d-43f4-b9ff-0cdd0efafa5e}" FolderPath="Customize\Constructor\">
+      <Declaration><![CDATA[METHOD FB_init : BOOL
+VAR_INPUT
+	bInitRetains : BOOL; // if TRUE, the retain variables are initialized (warm start / cold start)
+	bInCopyCode : BOOL;  // if TRUE, the instance afterwards gets moved into the copy code (online change)
+	InitialValue : E_DetectionFormat;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[localData := InitialValue;
+AddBaseDatatype(enumBaseDatatype);
+ClearReference();
+
+AddLocalEnumeration('YOLO_V8', E_DetectionFormat.YOLO_V8);
+AddLocalEnumeration('YOLO_END2END', E_DetectionFormat.YOLO_END2END);
+AddLocalEnumeration('DETR', E_DetectionFormat.DETR);
+]]></ST>
+      </Implementation>
+    </Method>
+    <Property Name="Identifier" Id="{fb4a64f3-9ce7-46b4-8d19-bf3fc7e8310c}" FolderPath="Customize\">
+      <Declaration><![CDATA[PROPERTY PUBLIC Identifier : T_MAXSTRING]]></Declaration>
+      <Get Name="Get" Id="{95c731c6-ccc6-4bfd-8f18-59ab225b0ef7}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[Identifier := 'E_DetectionFormat';]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
+    <Method Name="IsEnumeratorValueEqual" Id="{a7fb324d-5708-47dd-82fd-6058747d7a7c}" FolderPath="Customize\Protected\">
+      <Declaration><![CDATA[METHOD IsEnumeratorValueEqual : BOOL
+VAR_INPUT
+	Enumerator : I_KeyValueForwardEnumerator;
+END_VAR
+VAR
+	storedValue : E_DetectionFormat;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[IF NOT Enumerator.TryGet(storedValue) THEN
+	RETURN;
+END_IF
+
+IsEnumeratorValueEqual := storedValue = activeData;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="MakeReferenceTo" Id="{d7d08df8-f0f8-49ca-8df1-2abf1bbe808e}" FolderPath="Customize\">
+      <Declaration><![CDATA[METHOD PUBLIC MakeReferenceTo
+VAR_INPUT
+	ReferenceTarget : REFERENCE TO E_DetectionFormat;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[activeData REF= ReferenceTarget;
+SetBaseDatatypeReference();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="SetBaseDatatypeReference" Id="{fd909e54-a5aa-49a3-acc9-44c2b03a8bfc}" FolderPath="Core\Protected\">
+      <Declaration><![CDATA[METHOD PROTECTED SetBaseDatatypeReference
+VAR_INPUT
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[enumBaseDatatype.MakeReferenceTo(activeData);]]></ST>
+      </Implementation>
+    </Method>
+    <Property Name="Size" Id="{ff0db3c5-472e-45f7-b606-47a73565b0e1}" FolderPath="Core\">
+      <Declaration><![CDATA[PROPERTY PUBLIC Size : UDINT]]></Declaration>
+      <Get Name="Get" Id="{e03c1efe-2e1f-4084-8d5e-bf09e8831db4}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[Size := SIZEOF(activeData);]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
+    <Method Name="TryMakeReferenceTo" Id="{d2d16088-d7e5-41ec-bfb0-a3576101b8d6}" FolderPath="Customize\">
+      <Declaration><![CDATA[METHOD TryMakeReferenceTo : BOOL
+VAR_INPUT
+	Target : I_Datatype;
+END_VAR
+VAR
+	pTargetData : POINTER TO E_DetectionFormat;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[IF NOT IsEquivalentTo(Target) THEN
+	RETURN;
+END_IF
+
+pTargetData := Target.Address;
+activeData REF= pTargetData^;
+SetBaseDatatypeReference();
+TryMakeReferenceTo := TRUE;]]></ST>
+      </Implementation>
+    </Method>
+    <Property Name="Value" Id="{9a25890e-d66e-4d5a-aef9-dd621abcd2b9}" FolderPath="Customize\">
+      <Declaration><![CDATA[PROPERTY PUBLIC Value : E_DetectionFormat]]></Declaration>
+      <Get Name="Get" Id="{09a35a9f-37b0-493f-ba60-e3e16eae825b}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[Value := activeData;]]></ST>
+        </Implementation>
+      </Get>
+      <Set Name="Set" Id="{e85558c1-0a16-4c31-82f6-82c024d34212}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[activeData := Value;]]></ST>
+        </Implementation>
+      </Set>
+    </Property>
+  </POU>
+</TcPlcObject>

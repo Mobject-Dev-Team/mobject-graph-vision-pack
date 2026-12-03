@@ -1,0 +1,585 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.18">
+  <POU Name="Node_DecodeDetections" Id="{124d8ee3-97ee-49d5-84f2-c0cbd9c89ae5}" SpecialFunc="None">
+    <Declaration><![CDATA[{attribute 'linkalways'}
+{attribute 'no_explicit_call' := 'This FB is a CLASS and must be accessed using methods or properties'}
+{attribute 'enable_dynamic_creation'}
+// Turns an object detector's raw output tensor into detections: boxes in source-image pixels,
+// scores, class ids and a count, ready for drawing or for F_VN_NonMaxSuppression-style use.
+//
+// eFormat picks the layout (E_DetectionFormat):
+//   YOLO_V8       ipOutput [1, 4+nc, N] (or [1, N, 4+nc]): cx, cy, w, h in input pixels, then a
+//                 score per class. Best class per anchor, fScoreThreshold, then class-aware NMS
+//                 (F_VN_NonMaxSuppressionExp, fOverlapThreshold). YOLO11 is the same.
+//   YOLO_END2END  ipOutput [1, N, 6]: x1, y1, x2, y2 in input pixels, score, class. Threshold only.
+//   DETR          ipOutput = logits [1, N, nc+1] (the last class is "no object"), ipBoxes = [1, N, 4]
+//                 normalised cx, cy, w, h. Softmax per query, best real class, threshold only.
+// Boxes are mapped back from the model input (nInputWidth x nInputHeight) to the source image
+// (nSourceWidth x nSourceHeight; 0 = no mapping): bLetterbox TRUE undoes a centred letterbox
+// (F_VN_ResizeImageExp TCVN_PM_LETTERBOX), FALSE undoes a plain stretch. Boxes are clipped to it.
+FUNCTION_BLOCK Node_DecodeDetections EXTENDS VisionNode
+VAR
+	ipOutput : _ITcVnImage;
+	ipBoxes : _ITcVnImage;
+	hrPrev : _HRESULT(S_OK);
+	eFormat : _E_DetectionFormat(E_DetectionFormat.YOLO_V8);
+	fScoreThreshold : _REAL(0.25);
+	fOverlapThreshold : _REAL(0.45);
+	nInputWidth : _UDINT(640);
+	nInputHeight : _UDINT(640);
+	nSourceWidth : _UDINT(0);
+	nSourceHeight : _UDINT(0);
+	bLetterbox : _BOOL(TRUE);
+	ipRectangles : _ITcVnContainer; // ContainerType_Vector_TcVnRectangle_DINT
+	ipScores : _ITcVnContainer; // ContainerType_Vector_REAL
+	ipClassIds : _ITcVnContainer; // ContainerType_Vector_DINT
+	nCount : _UDINT(0);
+	hresult : _HRESULT(S_OK);
+	// working state, released at the end of each run
+	flatOutput : ITcVnImage;
+	flatBoxes : ITcVnImage;
+	pOutput : PVOID;
+	pBoxes : PVOID;
+	candRectangles : ITcVnContainer;
+	candScores : ITcVnContainer;
+	candClassIds : ITcVnContainer;
+	kept : ITcVnContainer;
+	// input -> source mapping
+	scaleX : REAL;
+	scaleY : REAL;
+	padX : REAL;
+	padY : REAL;
+	sourceWidth : REAL;
+	sourceHeight : REAL;
+END_VAR
+VAR CONSTANT
+	INVALID_SHAPE : HRESULT := DWORD_TO_DINT(16#9811070E); // Tc3_Vision INCOMPATIBLE: not the layout eFormat expects
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[]]></ST>
+    </Implementation>
+    <Method Name="Clone" Id="{51b0532c-ebc6-4135-b616-63bd91989a3f}">
+      <Declaration><![CDATA[METHOD PUBLIC Clone : I_Node
+VAR
+	pNode : POINTER TO Node_DecodeDetections;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[pNode := __NEW(Node_DecodeDetections);
+Clone := pNode^;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="FB_init" Id="{55056cc7-0ae2-48ac-a31d-fe80936b0ea0}">
+      <Declaration><![CDATA[METHOD FB_init : BOOL
+VAR_INPUT
+	bInitRetains : BOOL; // if TRUE, the retain variables are initialized (warm start / cold start)
+	bInCopyCode : BOOL;  // if TRUE, the instance afterwards gets moved into the copy code (online change)
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[AddInput('ipOutput', ipOutput);
+AddInput('ipBoxes', ipBoxes);
+AddInput('hrPrev', hrPrev);
+AddParameter('eFormat', eFormat);
+AddParameter('fScoreThreshold', fScoreThreshold);
+AddParameter('fOverlapThreshold', fOverlapThreshold);
+AddParameter('nInputWidth', nInputWidth);
+AddParameter('nInputHeight', nInputHeight);
+AddParameter('nSourceWidth', nSourceWidth);
+AddParameter('nSourceHeight', nSourceHeight);
+AddParameter('bLetterbox', bLetterbox);
+AddOutput('ipRectangles', ipRectangles);
+AddOutput('ipScores', ipScores);
+AddOutput('ipClassIds', ipClassIds);
+AddOutput('nCount', nCount);
+AddOutput('hresult', hresult);]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="FB_exit" Id="{36ab00e9-92d1-4371-9956-747ad0b89d05}">
+      <Declaration><![CDATA[METHOD FB_exit : BOOL
+VAR_INPUT
+	bInCopyCode : BOOL; // if TRUE, the exit method is called for exiting an instance that is copied afterwards (online change).
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[IF bInCopyCode THEN
+	RETURN;
+END_IF
+ReleaseWorking();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="OnExecute" Id="{8b2fcc8b-2d3e-4d52-9786-7f9c4a5ac573}">
+      <Declaration><![CDATA[METHOD PROTECTED OnExecute
+VAR
+	hr : HRESULT;
+	count : ULINT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[nCount.Value := 0;
+hr := hrPrev.Value;
+hr := NewContainer(Target := ipRectangles.Value, TypeGuid := ContainerType_Vector_TcVnRectangle_DINT, HrPrev := hr);
+hr := NewContainer(Target := ipScores.Value, TypeGuid := ContainerType_Vector_REAL, HrPrev := hr);
+hr := NewContainer(Target := ipClassIds.Value, TypeGuid := ContainerType_Vector_DINT, HrPrev := hr);
+IF SUCCEEDED(hr) THEN
+	SetUpMapping();
+	CASE eFormat.Value OF
+		E_DetectionFormat.YOLO_V8:
+			hr := DecodeYoloV8(hr);
+		E_DetectionFormat.YOLO_END2END:
+			hr := DecodeEnd2End(hr);
+		E_DetectionFormat.DETR:
+			hr := DecodeDetr(hr);
+	END_CASE
+END_IF
+ReleaseWorking();
+IF SUCCEEDED(hr) AND ipRectangles.Value <> 0 THEN
+	ipRectangles.Value.GetElementNum(count);
+	nCount.Value := ULINT_TO_UDINT(count);
+END_IF
+hresult.Value := hr;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="PreExecutionCheck" Id="{569b44fa-45ff-4e02-9f9f-873a3b438efb}">
+      <Declaration><![CDATA[METHOD PUBLIC PreExecutionCheck
+VAR_INPUT
+	Check : I_PreExecutionChecks;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[Check.IsTrue(ipOutput.IsValid, 'ipOutput must contain the model$'s output tensor');
+Check.IsTrue(ipOutput.IsElementType(ETcVnElementType.TCVN_ET_REAL), 'ipOutput must be element type REAL');
+Check.IsTrue(eFormat.Value <> E_DetectionFormat.DETR OR_ELSE ipBoxes.IsValid, 'DETR needs ipBoxes (the [1,N,4] boxes output) as well as the logits');
+Check.IsTrue(eFormat.Value <> E_DetectionFormat.DETR OR_ELSE NOT ipBoxes.IsValid OR_ELSE ipBoxes.IsElementType(ETcVnElementType.TCVN_ET_REAL), 'ipBoxes must be element type REAL');
+Check.IsTrue(nInputWidth.Value > 0 AND nInputHeight.Value > 0, 'nInputWidth and nInputHeight must give the model$'s input size');
+Check.IsTrue(fScoreThreshold.Value >= 0 AND fScoreThreshold.Value <= 1, 'fScoreThreshold must be 0 to 1');
+Check.IsTrue(fOverlapThreshold.Value >= 0 AND fOverlapThreshold.Value <= 1, 'fOverlapThreshold must be 0 to 1');]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="DecodeYoloV8" Id="{0590e2db-9003-42bb-a495-cbf3a7d7e192}">
+      <Declaration><![CDATA[METHOD PRIVATE DecodeYoloV8 : HRESULT
+VAR_INPUT
+	HrPrev : HRESULT;
+END_VAR
+VAR
+	shape : TcVnArray33_UDINT;
+	dims : UDINT;
+	channels : UDINT;
+	anchors : UDINT;
+	transposed : BOOL;
+	i : UDINT;
+	c : UDINT;
+	best : REAL;
+	bestClass : UDINT;
+	score : REAL;
+	keptCount : ULINT;
+	k : ULINT;
+	index : DINT;
+	rectangle : TcVnRectangle_DINT;
+	fScore : REAL;
+	nClass : DINT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[DecodeYoloV8 := OpenFlat(Src := ipOutput.Value, Flat := flatOutput, Data := pOutput, Shape := shape, HrPrev := HrPrev);
+IF FAILED(DecodeYoloV8) THEN
+	RETURN;
+END_IF
+dims := shape[0];
+IF dims < 2 THEN
+	DecodeYoloV8 := INVALID_SHAPE;
+	RETURN;
+END_IF
+// [.., 4+nc, N] normally; [.., N, 4+nc] when exported transposed (N is always the larger)
+transposed := shape[dims - 1] > shape[dims];
+IF transposed THEN
+	anchors := shape[dims - 1];
+	channels := shape[dims];
+ELSE
+	channels := shape[dims - 1];
+	anchors := shape[dims];
+END_IF
+IF channels <= 4 OR anchors = 0 THEN
+	DecodeYoloV8 := INVALID_SHAPE;
+	RETURN;
+END_IF
+DecodeYoloV8 := NewContainer(Target := candRectangles, TypeGuid := ContainerType_Vector_TcVnRectangle_DINT, HrPrev := DecodeYoloV8);
+DecodeYoloV8 := NewContainer(Target := candScores, TypeGuid := ContainerType_Vector_REAL, HrPrev := DecodeYoloV8);
+DecodeYoloV8 := NewContainer(Target := candClassIds, TypeGuid := ContainerType_Vector_DINT, HrPrev := DecodeYoloV8);
+FOR i := 0 TO anchors - 1 DO
+	IF FAILED(DecodeYoloV8) THEN
+		RETURN;
+	END_IF
+	best := -1;
+	FOR c := 4 TO channels - 1 DO
+		score := ValueAt(pOutput, YoloIndex(i, c, anchors, channels, transposed));
+		IF score > best THEN
+			best := score;
+			bestClass := c - 4;
+		END_IF
+	END_FOR
+	IF best >= fScoreThreshold.Value THEN
+		rectangle := CentreBox(
+			Cx := ValueAt(pOutput, YoloIndex(i, 0, anchors, channels, transposed)),
+			Cy := ValueAt(pOutput, YoloIndex(i, 1, anchors, channels, transposed)),
+			W := ValueAt(pOutput, YoloIndex(i, 2, anchors, channels, transposed)),
+			H := ValueAt(pOutput, YoloIndex(i, 3, anchors, channels, transposed)));
+		DecodeYoloV8 := F_VN_AppendToContainer_TcVnRectangle_DINT(stElement := rectangle, ipContainer := candRectangles, hrPrev := DecodeYoloV8);
+		DecodeYoloV8 := F_VN_AppendToContainer_REAL(fElement := best, ipContainer := candScores, hrPrev := DecodeYoloV8);
+		DecodeYoloV8 := F_VN_AppendToContainer_DINT(nElement := UDINT_TO_DINT(bestClass), ipContainer := candClassIds, hrPrev := DecodeYoloV8);
+	END_IF
+END_FOR
+// class-aware NMS: boxes only suppress boxes of the same class
+DecodeYoloV8 := F_VN_NonMaxSuppressionExp(
+	ipBoundingBoxes := candRectangles,
+	ipScores := candScores,
+	ipDestIndcies := kept,
+	fScoreThreshold := fScoreThreshold.Value,
+	fOverlapThreshold := fOverlapThreshold.Value,
+	ipClassIndcies := candClassIds,
+	fEta := 1.0,
+	nTopK := 0,
+	hrPrev := DecodeYoloV8);
+IF FAILED(DecodeYoloV8) OR kept = 0 THEN
+	RETURN;
+END_IF
+kept.GetElementNum(keptCount);
+IF keptCount = 0 THEN
+	RETURN;
+END_IF
+FOR k := 0 TO keptCount - 1 DO
+	DecodeYoloV8 := F_VN_GetAt_DINT(ipContainer := kept, nElement := index, nIndex := k, hrPrev := DecodeYoloV8);
+	DecodeYoloV8 := F_VN_GetAt_TcVnRectangle_DINT(ipContainer := candRectangles, stElement := rectangle, nIndex := DINT_TO_ULINT(index), hrPrev := DecodeYoloV8);
+	DecodeYoloV8 := F_VN_GetAt_REAL(ipContainer := candScores, fElement := fScore, nIndex := DINT_TO_ULINT(index), hrPrev := DecodeYoloV8);
+	DecodeYoloV8 := F_VN_GetAt_DINT(ipContainer := candClassIds, nElement := nClass, nIndex := DINT_TO_ULINT(index), hrPrev := DecodeYoloV8);
+	DecodeYoloV8 := AppendDetection(Rectangle := rectangle, Score := fScore, ClassId := nClass, HrPrev := DecodeYoloV8);
+END_FOR]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="DecodeEnd2End" Id="{adfdfe1f-dabe-4edb-82cd-f6a3ffd14547}">
+      <Declaration><![CDATA[METHOD PRIVATE DecodeEnd2End : HRESULT
+VAR_INPUT
+	HrPrev : HRESULT;
+END_VAR
+VAR
+	shape : TcVnArray33_UDINT;
+	dims : UDINT;
+	rows : UDINT;
+	width : UDINT;
+	i : UDINT;
+	base : UDINT;
+	score : REAL;
+	x1 : REAL;
+	y1 : REAL;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[DecodeEnd2End := OpenFlat(Src := ipOutput.Value, Flat := flatOutput, Data := pOutput, Shape := shape, HrPrev := HrPrev);
+IF FAILED(DecodeEnd2End) THEN
+	RETURN;
+END_IF
+dims := shape[0];
+IF dims < 2 THEN
+	DecodeEnd2End := INVALID_SHAPE;
+	RETURN;
+END_IF
+rows := shape[dims - 1];
+width := shape[dims];
+IF width < 6 OR rows = 0 THEN
+	DecodeEnd2End := INVALID_SHAPE;
+	RETURN;
+END_IF
+FOR i := 0 TO rows - 1 DO
+	base := i * width;
+	score := ValueAt(pOutput, base + 4);
+	IF score >= fScoreThreshold.Value AND SUCCEEDED(DecodeEnd2End) THEN
+		x1 := ValueAt(pOutput, base);
+		y1 := ValueAt(pOutput, base + 1);
+		DecodeEnd2End := AppendDetection(
+			Rectangle := CornerBox(X1 := x1, Y1 := y1, X2 := ValueAt(pOutput, base + 2), Y2 := ValueAt(pOutput, base + 3)),
+			Score := score,
+			ClassId := REAL_TO_DINT(ValueAt(pOutput, base + 5)),
+			HrPrev := DecodeEnd2End);
+	END_IF
+END_FOR]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="DecodeDetr" Id="{ad41be62-ee73-4b25-bb8e-543d9b8f7c0f}">
+      <Declaration><![CDATA[METHOD PRIVATE DecodeDetr : HRESULT
+VAR_INPUT
+	HrPrev : HRESULT;
+END_VAR
+VAR
+	shape : TcVnArray33_UDINT;
+	boxShape : TcVnArray33_UDINT;
+	queries : UDINT;
+	classes : UDINT; // including "no object", the last
+	i : UDINT;
+	c : UDINT;
+	base : UDINT;
+	rowMax : REAL;
+	sum : LREAL;
+	best : REAL;
+	bestClass : UDINT;
+	score : REAL;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[DecodeDetr := OpenFlat(Src := ipOutput.Value, Flat := flatOutput, Data := pOutput, Shape := shape, HrPrev := HrPrev);
+DecodeDetr := OpenFlat(Src := ipBoxes.Value, Flat := flatBoxes, Data := pBoxes, Shape := boxShape, HrPrev := DecodeDetr);
+IF FAILED(DecodeDetr) THEN
+	RETURN;
+END_IF
+IF shape[0] < 2 OR boxShape[0] < 2 THEN
+	DecodeDetr := INVALID_SHAPE;
+	RETURN;
+END_IF
+queries := shape[shape[0] - 1];
+classes := shape[shape[0]];
+IF classes < 2 OR queries = 0 OR boxShape[boxShape[0] - 1] <> queries OR boxShape[boxShape[0]] < 4 THEN
+	DecodeDetr := INVALID_SHAPE;
+	RETURN;
+END_IF
+FOR i := 0 TO queries - 1 DO
+	base := i * classes;
+	rowMax := ValueAt(pOutput, base);
+	FOR c := 1 TO classes - 1 DO
+		rowMax := MAX(rowMax, ValueAt(pOutput, base + c));
+	END_FOR
+	sum := 0;
+	FOR c := 0 TO classes - 1 DO
+		sum := sum + EXP(REAL_TO_LREAL(ValueAt(pOutput, base + c) - rowMax));
+	END_FOR
+	// the best real class; the last logit is "no object"
+	best := ValueAt(pOutput, base);
+	bestClass := 0;
+	FOR c := 1 TO classes - 2 DO
+		IF ValueAt(pOutput, base + c) > best THEN
+			best := ValueAt(pOutput, base + c);
+			bestClass := c;
+		END_IF
+	END_FOR
+	score := LREAL_TO_REAL(EXP(REAL_TO_LREAL(best - rowMax)) / sum);
+	IF score >= fScoreThreshold.Value AND SUCCEEDED(DecodeDetr) THEN
+		DecodeDetr := AppendDetection(
+			Rectangle := CentreBox(
+				Cx := ValueAt(pBoxes, i * boxShape[boxShape[0]]) * UDINT_TO_REAL(nInputWidth.Value),
+				Cy := ValueAt(pBoxes, i * boxShape[boxShape[0]] + 1) * UDINT_TO_REAL(nInputHeight.Value),
+				W := ValueAt(pBoxes, i * boxShape[boxShape[0]] + 2) * UDINT_TO_REAL(nInputWidth.Value),
+				H := ValueAt(pBoxes, i * boxShape[boxShape[0]] + 3) * UDINT_TO_REAL(nInputHeight.Value)),
+			Score := score,
+			ClassId := UDINT_TO_DINT(bestClass),
+			HrPrev := DecodeDetr);
+	END_IF
+END_FOR]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="OpenFlat" Id="{a4fe8cde-b9a3-47db-af1d-a0f7836682bc}">
+      <Declaration><![CDATA[METHOD PRIVATE OpenFlat : HRESULT
+VAR_INPUT
+	Src : ITcVnImage;
+	HrPrev : HRESULT;
+END_VAR
+VAR_IN_OUT
+	Flat : ITcVnImage; // a [1, total] view, released by ReleaseWorking
+	Data : PVOID; // its first element, released by ReleaseWorking
+	Shape : TcVnArray33_UDINT; // Src's shape, [0] = number of dimensions
+END_VAR
+VAR
+	flatShape : TcVnArray33_UDINT;
+	total : UDINT := 1;
+	i : UDINT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[// The tensor as one row, so every element is reachable from one row pointer (a 3-D image has no
+// rows of its own: F_VN_GetImageWidth reads 0).
+OpenFlat := F_VN_GetLayoutInfo(ipImage := Src, aLayoutInfo := Shape, hrPrev := HrPrev);
+IF FAILED(OpenFlat) THEN
+	RETURN;
+END_IF
+FOR i := 1 TO MIN(Shape[0], 32) DO
+	total := total * Shape[i];
+END_FOR
+flatShape[0] := 2;
+flatShape[1] := 1;
+flatShape[2] := total;
+OpenFlat := F_VN_ReshapeImage(ipSrcImage := Src, ipDestImage := Flat, aNewShape := flatShape, hrPrev := OpenFlat);
+IF FAILED(OpenFlat) THEN
+	RETURN;
+END_IF
+Data := 0;
+OpenFlat := Flat.GetRowPointer(nRowIndex := 0, ppRow := ADR(Data));
+IF SUCCEEDED(OpenFlat) AND Data = 0 THEN
+	OpenFlat := INVALID_SHAPE;
+END_IF]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="ValueAt" Id="{52fe2660-d487-4953-9c37-ce38f1930ecd}">
+      <Declaration><![CDATA[METHOD PRIVATE ValueAt : REAL
+VAR_INPUT
+	Data : PVOID;
+	Index : UDINT;
+END_VAR
+VAR
+	pValue : POINTER TO REAL;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[pValue := Data + Index * SIZEOF(REAL);
+ValueAt := pValue^;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="YoloIndex" Id="{de7ed0d7-e7b1-4216-930f-4ade12aed297}">
+      <Declaration><![CDATA[METHOD PRIVATE YoloIndex : UDINT
+VAR_INPUT
+	Anchor : UDINT;
+	Channel : UDINT;
+	Anchors : UDINT;
+	Channels : UDINT;
+	Transposed : BOOL;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[IF Transposed THEN
+	YoloIndex := Anchor * Channels + Channel;
+ELSE
+	YoloIndex := Channel * Anchors + Anchor;
+END_IF]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="SetUpMapping" Id="{0d7780c2-7bef-4123-8df3-c747c4e26df0}">
+      <Declaration><![CDATA[METHOD PRIVATE SetUpMapping
+VAR
+	inputWidth : REAL;
+	inputHeight : REAL;
+	scale : REAL;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[inputWidth := UDINT_TO_REAL(nInputWidth.Value);
+inputHeight := UDINT_TO_REAL(nInputHeight.Value);
+IF nSourceWidth.Value = 0 OR nSourceHeight.Value = 0 THEN
+	sourceWidth := inputWidth; // no source size: boxes stay in model-input pixels
+	sourceHeight := inputHeight;
+ELSE
+	sourceWidth := UDINT_TO_REAL(nSourceWidth.Value);
+	sourceHeight := UDINT_TO_REAL(nSourceHeight.Value);
+END_IF
+IF bLetterbox.Value THEN
+	scale := MIN(inputWidth / sourceWidth, inputHeight / sourceHeight);
+	scaleX := scale;
+	scaleY := scale;
+	padX := (inputWidth - sourceWidth * scale) / 2;
+	padY := (inputHeight - sourceHeight * scale) / 2;
+ELSE
+	scaleX := inputWidth / sourceWidth;
+	scaleY := inputHeight / sourceHeight;
+	padX := 0;
+	padY := 0;
+END_IF]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="CentreBox" Id="{eda61c81-5dc3-4d0b-a1b4-d1cb7211713b}">
+      <Declaration><![CDATA[METHOD PRIVATE CentreBox : TcVnRectangle_DINT
+VAR_INPUT
+	Cx : REAL; // model-input pixels
+	Cy : REAL;
+	W : REAL;
+	H : REAL;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[CentreBox := CornerBox(X1 := Cx - W / 2, Y1 := Cy - H / 2, X2 := Cx + W / 2, Y2 := Cy + H / 2);]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="CornerBox" Id="{e9ef4089-bae7-463a-b601-a6633327433f}">
+      <Declaration><![CDATA[METHOD PRIVATE CornerBox : TcVnRectangle_DINT
+VAR_INPUT
+	X1 : REAL; // model-input pixels
+	Y1 : REAL;
+	X2 : REAL;
+	Y2 : REAL;
+END_VAR
+VAR
+	left : REAL;
+	top : REAL;
+	right : REAL;
+	bottom : REAL;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[// back to source-image pixels, clipped to the image
+left := LIMIT(0.0, (X1 - padX) / scaleX, sourceWidth);
+top := LIMIT(0.0, (Y1 - padY) / scaleY, sourceHeight);
+right := LIMIT(0.0, (X2 - padX) / scaleX, sourceWidth);
+bottom := LIMIT(0.0, (Y2 - padY) / scaleY, sourceHeight);
+CornerBox.nX := REAL_TO_DINT(left);
+CornerBox.nY := REAL_TO_DINT(top);
+CornerBox.nWidth := MAX(0, REAL_TO_DINT(right - left));
+CornerBox.nHeight := MAX(0, REAL_TO_DINT(bottom - top));]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="AppendDetection" Id="{3db0e864-b82c-4a7c-a234-25519ccd46ab}">
+      <Declaration><![CDATA[METHOD PRIVATE AppendDetection : HRESULT
+VAR_INPUT
+	Rectangle : TcVnRectangle_DINT;
+	Score : REAL;
+	ClassId : DINT;
+	HrPrev : HRESULT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[AppendDetection := F_VN_AppendToContainer_TcVnRectangle_DINT(stElement := Rectangle, ipContainer := ipRectangles.Value, hrPrev := HrPrev);
+AppendDetection := F_VN_AppendToContainer_REAL(fElement := Score, ipContainer := ipScores.Value, hrPrev := AppendDetection);
+AppendDetection := F_VN_AppendToContainer_DINT(nElement := ClassId, ipContainer := ipClassIds.Value, hrPrev := AppendDetection);]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="NewContainer" Id="{93d71cef-d569-4c1c-aa9c-a7e2fe00b68b}">
+      <Declaration><![CDATA[METHOD PRIVATE NewContainer : HRESULT
+VAR_INPUT
+	TypeGuid : GUID;
+	HrPrev : HRESULT;
+END_VAR
+VAR_IN_OUT
+	Target : ITcVnContainer;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[// a fresh, empty container each run: downstream nodes may still hold the last one
+IF Target <> 0 THEN
+	Target.TcRelease();
+	Target := 0;
+END_IF
+NewContainer := F_VN_CreateContainer(ipContainer := Target, nTypeGuid := TypeGuid, nElementNum := 0, hrPrev := HrPrev);]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="ReleaseWorking" Id="{3a6a8970-81cf-418c-91c7-efa72ab7d128}">
+      <Declaration><![CDATA[METHOD PRIVATE ReleaseWorking
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[IF flatOutput <> 0 THEN
+	IF pOutput <> 0 THEN
+		flatOutput.ReleaseRowPointer(ppRow := ADR(pOutput));
+	END_IF
+	flatOutput.TcRelease();
+	flatOutput := 0;
+END_IF
+pOutput := 0;
+IF flatBoxes <> 0 THEN
+	IF pBoxes <> 0 THEN
+		flatBoxes.ReleaseRowPointer(ppRow := ADR(pBoxes));
+	END_IF
+	flatBoxes.TcRelease();
+	flatBoxes := 0;
+END_IF
+pBoxes := 0;
+IF candRectangles <> 0 THEN candRectangles.TcRelease(); candRectangles := 0; END_IF
+IF candScores <> 0 THEN candScores.TcRelease(); candScores := 0; END_IF
+IF candClassIds <> 0 THEN candClassIds.TcRelease(); candClassIds := 0; END_IF
+IF kept <> 0 THEN kept.TcRelease(); kept := 0; END_IF]]></ST>
+      </Implementation>
+    </Method>
+  </POU>
+</TcPlcObject>

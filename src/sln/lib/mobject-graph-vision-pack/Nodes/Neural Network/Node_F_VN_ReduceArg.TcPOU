@@ -9,7 +9,7 @@ VAR
     ipSrcImage : _ITcVnImage;
     ipDestImage : _ITcVnImage;
 	nDim : _DINT(0);
-	eReduceType : _DINT(0);
+	eReduceType : _ETcVnReduceType(ETcVnReduceType.TCVN_RT_REDUCE_MAX); // MAX or MIN; F_VN_ReduceArg takes it as a DINT
     hrPrev : _HRESULT(S_OK);
 	hresult : _HRESULT(S_OK);
 END_VAR
@@ -51,7 +51,7 @@ AddOutput('hresult',hresult);]]></ST>
 	ipSrcImage := ipSrcImage.Value,
 	ipDestImage := ipDestImage.Value,
 	nDim := nDim.Value,
-	eReduceType := eReduceType.Value,
+	eReduceType := TO_DINT(eReduceType.Value),
 	hrPrev:= hrPrev.Value);]]></ST>
       </Implementation>
     </Method>
@@ -69,7 +69,8 @@ END_VAR]]></Declaration>
 // Check.IsTrue(ipSrcImage.IsElementType(ETcVnElementType.TCVN_ET_USINT) OR_ELSE ipSrcImage.IsElementType(ETcVnElementType.TCVN_ET_REAL), 'ipSrcImage must have 32 bit pixel depth');
 
 nDimValue := nDim.Value;
-Check.IsTrue(nDimValue = 0 OR_ELSE nDimValue = 1 OR_ELSE nDimValue = 2, 'nDim must be 0, 1 or 2');]]></ST>
+Check.IsTrue(nDimValue = 0 OR_ELSE nDimValue = 1 OR_ELSE nDimValue = 2, 'nDim must be 0, 1 or 2');
+Check.IsTrue(eReduceType.Value = ETcVnReduceType.TCVN_RT_REDUCE_MAX OR_ELSE eReduceType.Value = ETcVnReduceType.TCVN_RT_REDUCE_MIN, 'eReduceType must be MAX or MIN: F_VN_ReduceArg finds the index of the largest or smallest element');]]></ST>
       </Implementation>
     </Method>
   </POU>

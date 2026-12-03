@@ -1,5 +1,28 @@
 # Changelog
 
+## v0.17.2-beta — detection decoding, failed calls raise an alarm
+
+- fixed: a vision node whose own call failed showed no alarm. Its `hresult` output carried the code, but the node looked successful and downstream nodes only said their input image was missing.
+  - `VisionNode` now binds a probe to each node's `hresult` output on its first run and raises mobject-graph's `FunctionFailedAlarm` when the result is FAILED, for example "F_VN_ReduceArg, Msg : INVALIDPARM, Code : 16#70B". This applies to every node with an `hresult` output.
+  - A failure passed on through `hrPrev` raises it too, with the same code: the base class can't read a node's `hrPrev` to tell the two cases apart.
+- fixed: `F_VN_ReduceArg`'s `eReduceType` defaulted to 0 (SUM), which `F_VN_ReduceArg` refuses with INVALIDPARM. It's now the `ETcVnReduceType` enum, defaulting to `TCVN_RT_REDUCE_MAX`, and the pre-execution check accepts only MAX or MIN. A graph saved with a number for it should be set again.
+- new node `Vision/Neural Network/DecodeDetections`: turns a detector's raw output into detections.
+  - outputs:
+    - `ipRectangles`: `ContainerType_Vector_TcVnRectangle_DINT`, in source-image pixels.
+    - `ipScores`: `Vector_REAL`.
+    - `ipClassIds`: `Vector_DINT`.
+    - `nCount` and `hresult`.
+  - `eFormat` (new enum `E_DetectionFormat`, registered as a datatype):
+    - `YOLO_V8`: `[1,4+nc,N]` (or transposed) for YOLOv8/YOLO11. Best class per anchor, a score threshold, then class-aware NMS (`F_VN_NonMaxSuppressionExp`).
+    - `YOLO_END2END`: `[1,N,6]` for YOLOv10/YOLO26. A threshold only.
+    - `DETR`: logits `[1,N,nc+1]` plus `ipBoxes` `[1,N,4]`, normalised. Per-query softmax, then the best real class.
+  - other parameters:
+    - `fScoreThreshold` (0.25) and `fOverlapThreshold` (0.45).
+    - `nInputWidth`/`nInputHeight` (640): the model's input size.
+    - `nSourceWidth`/`nSourceHeight` (0 = stay in input pixels) with `bLetterbox` (TRUE undoes a centred letterbox, FALSE a stretch). Boxes are clipped to the source image.
+  - a tensor in the wrong layout gives INCOMPATIBLE (16#9811070E).
+- libTest references 0.17.2 and adds `TestDecodeDetectionsWithoutOutputFailsItsCheck`.
+
 ## v0.17.1-beta — no watchdog on the async inference
 
 - removed `maxExecutionMs` from `ExecuteNeuralNetwork_Async`, `MaxExecutionMs` from `NeuralNetworkWorker.TrySubmit`, and the worker's `LastFunctionsMonitored`. On the dev PLC (YOLOS-tiny), `F_VN_ExecuteNeuralNetwork_MO` ignored the Vision watchdog: a 500 ms limit let a 1234 ms run finish, so the parameter promised a bound it could not keep. `timeoutMs` is the bound. On a timeout the node gives up and the inference runs to the end in the model task, which then drops its result.

@@ -5,6 +5,11 @@
 VAR
 	preExecutionCheckExtension : PreExecutionCheckExtension('precheck', THIS^);
 	watchdogCheckExtension : WatchdogCheckExtension('watchdog', THIS^);
+	// a failed call raises an alarm: the node's own 'hresult' output, read through a probe bound to it
+	functionFailedAlarm : FunctionFailedAlarm(THIS^);
+	hresultProbe : _HRESULT(S_OK);
+	hresultProbeTried : BOOL;
+	hresultProbeBound : BOOL;
 END_VAR
 ]]></Declaration>
     <Implementation>
@@ -15,13 +20,15 @@ END_VAR
 VAR
 END_VAR]]></Declaration>
       <Implementation>
-        <ST><![CDATA[IF NOT preExecutionCheckExtension.Check() THEN
+        <ST><![CDATA[functionFailedAlarm.Clear();
+IF NOT preExecutionCheckExtension.Check() THEN
 	RETURN;
 END_IF
 
 watchdogCheckExtension.Start();
 SUPER^.Execute();
-watchdogCheckExtension.Stop();]]></ST>
+watchdogCheckExtension.Stop();
+VisionNodeRaiseIfCallFailed();]]></ST>
       </Implementation>
     </Method>
     <Method Name="PreExecutionCheck" Id="{1cc0fb1a-9fc7-05d0-0dda-466734a3a96c}">
@@ -32,6 +39,40 @@ END_VAR
 ]]></Declaration>
       <Implementation>
         <ST><![CDATA[]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="VisionNodeRaiseIfCallFailed" Id="{407d7ff6-4c4b-4a37-96a1-269ceaa66834}">
+      <Declaration><![CDATA[// A long name: a PRIVATE method's name is taken for every FB extending this one.
+METHOD PRIVATE VisionNodeRaiseIfCallFailed
+VAR
+	port : I_OutputPort;
+	slash : INT;
+	functionName : T_MAXSTRING;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[// Every F_VN_ node has an 'hresult' output. Bind a probe to it once (the port makes the probe a
+// reference to the node's own variable), then raise FunctionFailedAlarm when the call failed, so a
+// failed call shows as a red node with its code instead of an empty output. A node without an
+// 'hresult' output is left alone. A failure passed on through hrPrev raises here too, with the
+// same code as the node it came from.
+IF NOT hresultProbeTried THEN
+	hresultProbeTried := TRUE;
+	IF OutputPorts.TryGetOutputPortByName('hresult', port) THEN
+		hresultProbeBound := port.TryHandleDataBindRequest(hresultProbe);
+	END_IF
+END_IF
+IF NOT hresultProbeBound OR_ELSE SUCCEEDED(hresultProbe.Value) THEN
+	RETURN;
+END_IF
+// 'Vision/Neural Network/F_VN_ReduceArg' -> 'F_VN_ReduceArg'
+functionName := NodeType;
+slash := FIND(functionName, '/');
+WHILE slash > 0 DO
+	functionName := DELETE(functionName, slash, 1);
+	slash := FIND(functionName, '/');
+END_WHILE
+functionFailedAlarm.Raise(FunctionName := functionName, HResult := hresultProbe.Value);]]></ST>
       </Implementation>
     </Method>
   </POU>
