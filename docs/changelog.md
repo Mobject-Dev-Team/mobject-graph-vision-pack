@@ -8,7 +8,8 @@
   - SqueezeImage turns the logits into [100,92], and F_VN_SoftMax then succeeds.
   - one model run at the same time in the graph task and in NnTask gives identical results.
   - router memory is steady across runs.
-- libTest references 0.17.1.
+- new node `Vision/Neural Network/SoftMaxRows`: a softmax along each row of a 2-D REAL image, so every row sums to 1. Detectors need it: `F_VN_SoftMax` normalises the whole image, so YOLOS's [100,92] logits came out as one distribution over all 9200 values instead of 100 sets of class scores. Each row's maximum is subtracted before `EXP`. A 3-D input fails its check with a pointer to SqueezeImage.
+- libTest references 0.17.1 and adds `TestSoftMaxRowsWithoutImageFailsItsCheck`.
 
 ## v0.17.0-beta — run neural network inference in a model task
 

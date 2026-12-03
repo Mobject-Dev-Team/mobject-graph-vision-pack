@@ -1161,6 +1161,7 @@ VAR
 	node_F_VN_SigmoidExp : Node_F_VN_SigmoidExp;
 	node_F_VN_SoftMax : Node_F_VN_SoftMax;
 	node_SqueezeImage : Node_SqueezeImage;
+	node_SoftMaxRows : Node_SoftMaxRows;
 	node_ExecuteNeuralNetwork_Async : Node_ExecuteNeuralNetwork_Async; // runs in the model task (NeuralNetworkWorker)
 	
 END_VAR
@@ -2328,6 +2329,7 @@ NodeFactory.AddNodeAsPrototype('Vision/Neural Network/F_VN_Sigmoid', node_F_VN_S
 NodeFactory.AddNodeAsPrototype('Vision/Neural Network/F_VN_SigmoidExp', node_F_VN_SigmoidExp);
 NodeFactory.AddNodeAsPrototype('Vision/Neural Network/F_VN_SoftMax', node_F_VN_SoftMax);
 NodeFactory.AddNodeAsPrototype('Vision/Neural Network/SqueezeImage', node_SqueezeImage);
+NodeFactory.AddNodeAsPrototype('Vision/Neural Network/SoftMaxRows', node_SoftMaxRows);
 NodeFactory.AddNodeAsPrototype('Vision/Neural Network/ExecuteNeuralNetwork_Async', node_ExecuteNeuralNetwork_Async);
 
 ]]></ST>

@@ -3647,6 +3647,9 @@
     <Compile Include="Nodes\Neural Network\Node_SqueezeImage.TcPOU">
       <SubType>Code</SubType>
     </Compile>
+    <Compile Include="Nodes\Neural Network\Node_SoftMaxRows.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
     <Compile Include="Workers\NeuralNetwork\E_NeuralNetworkJobState.TcDUT">
       <SubType>Code</SubType>
     </Compile>
