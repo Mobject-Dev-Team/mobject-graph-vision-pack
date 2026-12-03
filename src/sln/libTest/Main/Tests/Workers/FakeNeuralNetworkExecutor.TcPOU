@@ -5,8 +5,10 @@
 // resultToReturn, and on success hands back a real (empty) image container. It can also abandon a
 // job from inside the run, as a node side timing out mid-inference would.
 FUNCTION_BLOCK FakeNeuralNetworkExecutor IMPLEMENTS I_NeuralNetworkExecutor
-VAR
+VAR_OUTPUT
 	calls : UDINT;
+END_VAR
+VAR_INPUT
 	resultToReturn : HRESULT := S_OK;
 	abandonWorker : I_NeuralNetworkWorker; // set, with abandonTicket, to abandon the job mid-run
 	abandonTicket : UDINT;
