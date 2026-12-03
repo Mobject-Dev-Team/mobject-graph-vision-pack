@@ -9,7 +9,7 @@
 // editor meanwhile. Use it instead of F_VN_ExecuteNeuralNetwork_MO for anything slower than a
 // cycle or two.
 //
-// outputNames picks the outputs by name, ';'-separated and exactly as
+// outputNames picks the outputs by name, separated by ';' or ',' and spelt exactly as
 // F_VN_GetNeuralNetworkLayerNames gives them (the model's Display lists them); empty returns every
 // unconnected output. ipDestImages holds them in that order; ipDestImage is the first, for models
 // with one output. A 3-D output such as [1,100,92] needs SqueezeImage (or F_VN_ReshapeImage) before
@@ -221,6 +221,7 @@ VAR
 	rest : T_MAXSTRING;
 	name : T_MAXSTRING;
 	split : INT;
+	comma : INT;
 	nameContainer : ITcVnContainer;
 END_VAR
 ]]></Declaration>
@@ -236,7 +237,12 @@ BuildOutputNames := F_VN_CreateContainer(
 	hrPrev := S_OK);
 rest := outputNames.Value;
 WHILE rest <> '' AND SUCCEEDED(BuildOutputNames) DO
+	// ';' or ',' separates names; spaces around a name are dropped
 	split := FIND(rest, ';');
+	comma := FIND(rest, ',');
+	IF comma > 0 AND (split = 0 OR comma < split) THEN
+		split := comma;
+	END_IF
 	IF split = 0 THEN
 		name := rest;
 		rest := '';
@@ -244,6 +250,12 @@ WHILE rest <> '' AND SUCCEEDED(BuildOutputNames) DO
 		name := LEFT(rest, split - 1);
 		rest := DELETE(rest, split, 1);
 	END_IF
+	WHILE LEFT(name, 1) = ' ' DO
+		name := DELETE(name, 1, 1);
+	END_WHILE
+	WHILE RIGHT(name, 1) = ' ' DO
+		name := LEFT(name, LEN(name) - 1);
+	END_WHILE
 	IF name <> '' THEN
 		BuildOutputNames := F_VN_CreateContainerFromArray(
 			pData := ADR(name),

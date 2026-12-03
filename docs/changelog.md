@@ -28,6 +28,7 @@
     - `bShowLabels`: labels each box "name 0.87" (or "#2 0.87") with `F_VN_PutLabelExp`.
     - `sLabels`: class names separated by commas or newlines, up to 255 characters.
     - `bColorByClass`: a fixed 7-colour palette instead of `aColor`.
+- `ExecuteNeuralNetwork_Async`: `outputNames` now takes `,` as well as `;` between names, and drops spaces around each name. `"logits,pred_boxes"` used to be looked up as one name and failed with INVALIDPARM.
 - libTest references 0.17.2 and adds `TestDecodeDetectionsWithoutOutputFailsItsCheck` and `TestDrawDetectionsWithoutImageFailsItsCheck`.
 
 ## v0.17.1-beta — no watchdog on the async inference
