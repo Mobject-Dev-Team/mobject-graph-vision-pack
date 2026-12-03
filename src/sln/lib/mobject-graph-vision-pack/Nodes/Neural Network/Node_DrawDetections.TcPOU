@@ -78,6 +78,7 @@ VAR
 	score : REAL;
 	classId : DINT;
 	colour : TcVnVector4_LREAL;
+	label : T_MAXSTRING; // F_VN_PutLabelExp takes sText as VAR_IN_OUT
 END_VAR
 ]]></Declaration>
       <Implementation>
@@ -117,8 +118,9 @@ IF count > 0 THEN
 			nThickness := nThickness.Value,
 			hrPrev := hr);
 		IF bShowLabels.Value AND (hasScores OR hasClasses) THEN
+			label := LabelText(ClassId := classId, Score := score, HasScore := hasScores);
 			hr := F_VN_PutLabelExp(
-				sText := LabelText(ClassId := classId, Score := score, HasScore := hasScores),
+				sText := label,
 				ipDestImage := ipDestImage.Value,
 				nX := DINT_TO_UDINT(MAX(rectangle.nX, 0)),
 				nY := DINT_TO_UDINT(MAX(rectangle.nY - 4, 14)), // above the box, inside the image
