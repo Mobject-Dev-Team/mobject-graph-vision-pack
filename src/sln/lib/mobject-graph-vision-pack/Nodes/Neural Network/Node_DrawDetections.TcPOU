@@ -79,6 +79,8 @@ VAR
 	classId : DINT;
 	colour : TcVnVector4_LREAL;
 	label : T_MAXSTRING; // F_VN_PutLabelExp takes sText as VAR_IN_OUT
+	textHeight : DINT;
+	labelY : DINT;
 END_VAR
 ]]></Declaration>
       <Implementation>
@@ -119,11 +121,17 @@ IF count > 0 THEN
 			hrPrev := hr);
 		IF bShowLabels.Value AND (hasScores OR hasClasses) THEN
 			label := LabelText(ClassId := classId, Score := score, HasScore := hasScores);
+			// above the box, or inside it when there is no room above (a box at the top edge)
+			textHeight := LREAL_TO_DINT(30 * fFontScale.Value) + 6;
+			labelY := rectangle.nY - 4;
+			IF labelY < textHeight THEN
+				labelY := rectangle.nY + textHeight;
+			END_IF
 			hr := F_VN_PutLabelExp(
 				sText := label,
 				ipDestImage := ipDestImage.Value,
 				nX := DINT_TO_UDINT(MAX(rectangle.nX, 0)),
-				nY := DINT_TO_UDINT(MAX(rectangle.nY - 4, 14)), // above the box, inside the image
+				nY := DINT_TO_UDINT(MAX(labelY, 0)),
 				fFontScale := fFontScale.Value,
 				nThickness := 1,
 				eFontType := ETcVnFontType.TCVN_FT_HERSHEY_SIMPLEX,

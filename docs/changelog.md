@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.17.3-beta — DrawDetections labels at the top edge
+
+- `DrawDetections`: a box touching the top of the image had its label drawn above y=0, mostly clipped. The label now goes inside the box when there's no room above, judged from `fFontScale`.
+- libTest references 0.17.3.
+
 ## v0.17.2-beta — detection decoding, failed calls raise an alarm
 
 - fixed: a vision node whose own call failed showed no alarm. Its `hresult` output carried the code, but the node looked successful and downstream nodes only said their input image was missing.
