@@ -12,7 +12,8 @@ END_VAR
 TestAsyncWithoutModelFailsAndQueuesNothing();
 TestSqueezeWithoutImageFailsItsCheck();
 TestSoftMaxRowsWithoutImageFailsItsCheck();
-TestDecodeDetectionsWithoutOutputFailsItsCheck();]]></ST>
+TestDecodeDetectionsWithoutOutputFailsItsCheck();
+TestDrawDetectionsWithoutImageFailsItsCheck();]]></ST>
     </Implementation>
     <Method Name="TestAsyncWithoutWorkerFails" Id="{fb95df62-5a1a-40af-a5dd-e42c6dc2b190}">
       <Declaration><![CDATA[METHOD TestAsyncWithoutWorkerFails
@@ -86,6 +87,21 @@ END_VAR
 node.PreExecutionCheck(checks);
 AssertTrue(Condition := checks.Failed, Message := 'DecodeDetections should not run without a tensor');
 AssertEquals_STRING(Expected := 'ipOutput must contain the model$'s output tensor', Actual := checks.Reason, Message := 'DecodeDetections should say the tensor is missing');
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestDrawDetectionsWithoutImageFailsItsCheck" Id="{82fdb5fc-3eae-49b0-9b7e-c444c8b2b99e}">
+      <Declaration><![CDATA[METHOD TestDrawDetectionsWithoutImageFailsItsCheck
+VAR
+	node : Node_DrawDetections;
+	checks : PreExecutionChecks;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestDrawDetectionsWithoutImageFailsItsCheck');
+node.PreExecutionCheck(checks);
+AssertTrue(Condition := checks.Failed, Message := 'DrawDetections should not run without an image');
+AssertEquals_STRING(Expected := 'ipSrcImage must contain an image', Actual := checks.Reason, Message := 'DrawDetections should say the image is missing');
 TEST_FINISHED();]]></ST>
       </Implementation>
     </Method>

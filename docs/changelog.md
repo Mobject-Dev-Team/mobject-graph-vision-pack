@@ -21,7 +21,14 @@
     - `nInputWidth`/`nInputHeight` (640): the model's input size.
     - `nSourceWidth`/`nSourceHeight` (0 = stay in input pixels) with `bLetterbox` (TRUE undoes a centred letterbox, FALSE a stretch). Boxes are clipped to the source image.
   - a tensor in the wrong layout gives INCOMPATIBLE (16#9811070E).
-- libTest references 0.17.2 and adds `TestDecodeDetectionsWithoutOutputFailsItsCheck`.
+- new node `Vision/Neural Network/DrawDetections`: draws a whole container of detections on a copy of `ipSrcImage`, so no loop is needed.
+  - inputs: `ipRectangles`, plus optional `ipScores` and `ipClassIds`.
+  - parameters:
+    - `aColor` (green), `nThickness` (2) and `fFontScale` (0.5).
+    - `bShowLabels`: labels each box "name 0.87" (or "#2 0.87") with `F_VN_PutLabelExp`.
+    - `sLabels`: class names separated by commas or newlines, up to 255 characters.
+    - `bColorByClass`: a fixed 7-colour palette instead of `aColor`.
+- libTest references 0.17.2 and adds `TestDecodeDetectionsWithoutOutputFailsItsCheck` and `TestDrawDetectionsWithoutImageFailsItsCheck`.
 
 ## v0.17.1-beta — no watchdog on the async inference
 

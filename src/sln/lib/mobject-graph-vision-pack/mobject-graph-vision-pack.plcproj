@@ -436,6 +436,9 @@
     <Compile Include="Nodes\Neural Network\Node_DecodeDetections.TcPOU">
       <SubType>Code</SubType>
     </Compile>
+    <Compile Include="Nodes\Neural Network\Node_DrawDetections.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
     <Compile Include="Datatypes\Enums\_ETcVnDiffusivityTypeKAZE.TcPOU">
       <SubType>Code</SubType>
     </Compile>
