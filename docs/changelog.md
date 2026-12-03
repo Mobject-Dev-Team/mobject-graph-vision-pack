@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.17.4-beta — a model can no longer stop the runtime; MatchChannels
+
+- fixed: a neural network input with the wrong channel count (a 1-channel image into Depth Anything) made OpenCV throw a C++ exception inside `F_VN_ExecuteNeuralNetwork_MO`. It didn't return an HRESULT, and the uncaught exception in NnTask stopped the whole PLC runtime (dev PLC, 2026-12-04). Now:
+  - `NeuralNetworkWorker` runs the inference inside `__TRY`/`__CATCH`. A caught exception fails that job with "The model threw exception 16#... on this input", and the worker takes the next job.
+  - `VisionNode` (every vision node, including the synchronous `F_VN_ExecuteNeuralNetwork`, `_SO` and `_MO`) runs its call inside `__TRY`/`__CATCH` too, and raises the new `NodeExceptionAlarm` with the code.
+  - Whether `__CATCH` catches a Tc3_Vision library exception (0xE8A10001) is to be confirmed on the dev PLC.
+- new parameter `nInputChannels` (default 0 = no check) on `ExecuteNeuralNetwork_Async`, `F_VN_ExecuteNeuralNetwork`, `_SO` and `_MO`. When set, the node refuses an input with another channel count before it runs: "The model wants 3 channels; ipSrcImage has 1 (use MatchChannels)". For a plain image that's its pixel format's channels; for a 4-D tensor, NCHW's dimension 1 or NHWC's last dimension may match (new function `TensorChannelCount`). 5.11 can't read a model's input shape, so the value comes from the user or the model card.
+- new node `Vision/Image Color and Contrast Processing/MatchChannels`: `nChannels` 1 or 3, and `eOrder` (the new enum `E_ChannelOrder`, RGB or BGR) for a 3-channel result.
+  - mono becomes 3 channels.
+  - colour becomes grey.
+  - RGBA drops alpha.
+  - colour sources are taken as RGB; an image that already fits is copied, and reordered for BGR.
+- `DecodeDetections`: DETR now runs class-aware NMS on its detections when `fOverlapThreshold` < 1 (1.0 turns it off), so its overlapping duplicates are merged. The NMS step is shared with YOLO_V8.
+- `DrawDetections`: label text is black or white, whichever reads on the box colour (BT.601 brightness). Before, it was always black, which was hard to read on dark palette colours.
+- libTest references 0.17.4 and adds `TestAnExceptionInTheRunFailsTheJobAndTheWorkerCarriesOn` (the fake executor divides by zero) and `TestMatchChannelsWithoutImageFailsItsCheck`.
+
 ## v0.17.3-beta — DrawDetections labels at the top edge
 
 - `DrawDetections`: a box touching the top of the image had its label drawn above y=0, mostly clipped. The label now goes inside the box when there's no room above, judged from `fFontScale`.

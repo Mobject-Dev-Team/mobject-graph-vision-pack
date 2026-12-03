@@ -908,6 +908,7 @@ VAR
     node_F_VN_Clahe : Node_F_VN_Clahe;
     node_F_VN_ClaheExp : Node_F_VN_ClaheExp;
     node_F_VN_ConvertColorSpace : Node_F_VN_ConvertColorSpace;
+    node_MatchChannels : Node_MatchChannels;
     node_F_VN_GenerateColorMap : Node_F_VN_GenerateColorMap;
     node_F_VN_GenerateCustomColorMap : Node_F_VN_GenerateCustomColorMap;
     node_F_VN_Histogram : Node_F_VN_Histogram;
@@ -2079,6 +2080,7 @@ NodeFactory.AddNodeAsPrototype('Vision/Image Color and Contrast Processing/F_VN_
 NodeFactory.AddNodeAsPrototype('Vision/Image Color and Contrast Processing/F_VN_Clahe', node_F_VN_Clahe);
 NodeFactory.AddNodeAsPrototype('Vision/Image Color and Contrast Processing/F_VN_ClaheExp', node_F_VN_ClaheExp);
 NodeFactory.AddNodeAsPrototype('Vision/Image Color and Contrast Processing/F_VN_ConvertColorSpace', node_F_VN_ConvertColorSpace);
+NodeFactory.AddNodeAsPrototype('Vision/Image Color and Contrast Processing/MatchChannels', node_MatchChannels);
 NodeFactory.AddNodeAsPrototype('Vision/Image Color and Contrast Processing/F_VN_GenerateColorMap', node_F_VN_GenerateColorMap);
 NodeFactory.AddNodeAsPrototype('Vision/Image Color and Contrast Processing/F_VN_GenerateCustomColorMap', node_F_VN_GenerateCustomColorMap);
 NodeFactory.AddNodeAsPrototype('Vision/Image Color and Contrast Processing/F_VN_Histogram', node_F_VN_Histogram);

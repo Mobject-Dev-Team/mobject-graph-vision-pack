@@ -13,7 +13,8 @@
 //                 (F_VN_NonMaxSuppressionExp, fOverlapThreshold). YOLO11 is the same.
 //   YOLO_END2END  ipOutput [1, N, 6]: x1, y1, x2, y2 in input pixels, score, class. Threshold only.
 //   DETR          ipOutput = logits [1, N, nc+1] (the last class is "no object"), ipBoxes = [1, N, 4]
-//                 normalised cx, cy, w, h. Softmax per query, best real class, threshold only.
+//                 normalised cx, cy, w, h. Softmax per query, best real class, threshold, then class-aware NMS
+//                 when fOverlapThreshold < 1 (DETR's duplicates); 1.0 turns it off.
 // Boxes are mapped back from the model input (nInputWidth x nInputHeight) to the source image
 // (nSourceWidth x nSourceHeight; 0 = no mapping): bLetterbox TRUE undoes a centred letterbox
 // (F_VN_ResizeImageExp TCVN_PM_LETTERBOX), FALSE undoes a plain stretch. Boxes are clipped to it.
@@ -173,12 +174,7 @@ VAR
 	best : REAL;
 	bestClass : UDINT;
 	score : REAL;
-	keptCount : ULINT;
-	k : ULINT;
-	index : DINT;
 	rectangle : TcVnRectangle_DINT;
-	fScore : REAL;
-	nClass : DINT;
 END_VAR
 ]]></Declaration>
       <Implementation>
@@ -230,31 +226,8 @@ FOR i := 0 TO anchors - 1 DO
 		DecodeYoloV8 := F_VN_AppendToContainer_DINT(nElement := UDINT_TO_DINT(bestClass), ipContainer := candClassIds, hrPrev := DecodeYoloV8);
 	END_IF
 END_FOR
-// class-aware NMS: boxes only suppress boxes of the same class
-DecodeYoloV8 := F_VN_NonMaxSuppressionExp(
-	ipBoundingBoxes := candRectangles,
-	ipScores := candScores,
-	ipDestIndcies := kept,
-	fScoreThreshold := fScoreThreshold.Value,
-	fOverlapThreshold := fOverlapThreshold.Value,
-	ipClassIndcies := candClassIds,
-	fEta := 1.0,
-	nTopK := 0,
-	hrPrev := DecodeYoloV8);
-IF FAILED(DecodeYoloV8) OR kept = 0 THEN
-	RETURN;
-END_IF
-kept.GetElementNum(keptCount);
-IF keptCount = 0 THEN
-	RETURN;
-END_IF
-FOR k := 0 TO keptCount - 1 DO
-	DecodeYoloV8 := F_VN_GetAt_DINT(ipContainer := kept, nElement := index, nIndex := k, hrPrev := DecodeYoloV8);
-	DecodeYoloV8 := F_VN_GetAt_TcVnRectangle_DINT(ipContainer := candRectangles, stElement := rectangle, nIndex := DINT_TO_ULINT(index), hrPrev := DecodeYoloV8);
-	DecodeYoloV8 := F_VN_GetAt_REAL(ipContainer := candScores, fElement := fScore, nIndex := DINT_TO_ULINT(index), hrPrev := DecodeYoloV8);
-	DecodeYoloV8 := F_VN_GetAt_DINT(ipContainer := candClassIds, nElement := nClass, nIndex := DINT_TO_ULINT(index), hrPrev := DecodeYoloV8);
-	DecodeYoloV8 := AppendDetection(Rectangle := rectangle, Score := fScore, ClassId := nClass, HrPrev := DecodeYoloV8);
-END_FOR]]></ST>
+// class-aware NMS, then the kept candidates become the detections
+DecodeYoloV8 := KeepAfterNms(DecodeYoloV8);]]></ST>
       </Implementation>
     </Method>
     <Method Name="DecodeEnd2End" Id="{adfdfe1f-dabe-4edb-82cd-f6a3ffd14547}">
@@ -323,11 +296,19 @@ VAR
 	best : REAL;
 	bestClass : UDINT;
 	score : REAL;
+	useNms : BOOL;
 END_VAR
 ]]></Declaration>
       <Implementation>
         <ST><![CDATA[DecodeDetr := OpenFlat(Src := ipOutput.Value, Flat := flatOutput, Data := pOutput, Shape := shape, HrPrev := HrPrev);
 DecodeDetr := OpenFlat(Src := ipBoxes.Value, Flat := flatBoxes, Data := pBoxes, Shape := boxShape, HrPrev := DecodeDetr);
+// DETR has no NMS of its own; fOverlapThreshold below 1 runs class-aware NMS on its detections too
+useNms := fOverlapThreshold.Value < 1.0;
+IF useNms THEN
+	DecodeDetr := NewContainer(Target := candRectangles, TypeGuid := ContainerType_Vector_TcVnRectangle_DINT, HrPrev := DecodeDetr);
+	DecodeDetr := NewContainer(Target := candScores, TypeGuid := ContainerType_Vector_REAL, HrPrev := DecodeDetr);
+	DecodeDetr := NewContainer(Target := candClassIds, TypeGuid := ContainerType_Vector_DINT, HrPrev := DecodeDetr);
+END_IF
 IF FAILED(DecodeDetr) THEN
 	RETURN;
 END_IF
@@ -362,7 +343,8 @@ FOR i := 0 TO queries - 1 DO
 	END_FOR
 	score := LREAL_TO_REAL(EXP(REAL_TO_LREAL(best - rowMax)) / sum);
 	IF score >= fScoreThreshold.Value AND SUCCEEDED(DecodeDetr) THEN
-		DecodeDetr := AppendDetection(
+		DecodeDetr := AppendTo(
+			Candidate := useNms,
 			Rectangle := CentreBox(
 				Cx := ValueAt(pBoxes, i * boxShape[boxShape[0]]) * UDINT_TO_REAL(nInputWidth.Value),
 				Cy := ValueAt(pBoxes, i * boxShape[boxShape[0]] + 1) * UDINT_TO_REAL(nInputHeight.Value),
@@ -372,7 +354,72 @@ FOR i := 0 TO queries - 1 DO
 			ClassId := UDINT_TO_DINT(bestClass),
 			HrPrev := DecodeDetr);
 	END_IF
+END_FOR
+IF useNms THEN
+	DecodeDetr := KeepAfterNms(DecodeDetr);
+END_IF]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="KeepAfterNms" Id="{2415da3a-9e19-4f87-a5e3-b8b5456aeb34}">
+      <Declaration><![CDATA[METHOD PRIVATE KeepAfterNms : HRESULT
+VAR_INPUT
+	HrPrev : HRESULT;
+END_VAR
+VAR
+	keptCount : ULINT;
+	k : ULINT;
+	index : DINT;
+	rectangle : TcVnRectangle_DINT;
+	fScore : REAL;
+	nClass : DINT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[// class-aware NMS: boxes only suppress boxes of the same class
+KeepAfterNms := F_VN_NonMaxSuppressionExp(
+	ipBoundingBoxes := candRectangles,
+	ipScores := candScores,
+	ipDestIndcies := kept,
+	fScoreThreshold := fScoreThreshold.Value,
+	fOverlapThreshold := fOverlapThreshold.Value,
+	ipClassIndcies := candClassIds,
+	fEta := 1.0,
+	nTopK := 0,
+	hrPrev := HrPrev);
+IF FAILED(KeepAfterNms) OR kept = 0 THEN
+	RETURN;
+END_IF
+kept.GetElementNum(keptCount);
+IF keptCount = 0 THEN
+	RETURN;
+END_IF
+FOR k := 0 TO keptCount - 1 DO
+	KeepAfterNms := F_VN_GetAt_DINT(ipContainer := kept, nElement := index, nIndex := k, hrPrev := KeepAfterNms);
+	KeepAfterNms := F_VN_GetAt_TcVnRectangle_DINT(ipContainer := candRectangles, stElement := rectangle, nIndex := DINT_TO_ULINT(index), hrPrev := KeepAfterNms);
+	KeepAfterNms := F_VN_GetAt_REAL(ipContainer := candScores, fElement := fScore, nIndex := DINT_TO_ULINT(index), hrPrev := KeepAfterNms);
+	KeepAfterNms := F_VN_GetAt_DINT(ipContainer := candClassIds, nElement := nClass, nIndex := DINT_TO_ULINT(index), hrPrev := KeepAfterNms);
+	KeepAfterNms := AppendDetection(Rectangle := rectangle, Score := fScore, ClassId := nClass, HrPrev := KeepAfterNms);
 END_FOR]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="AppendTo" Id="{5c3c4d54-676c-4b8b-bed5-0c14eddf65c0}">
+      <Declaration><![CDATA[METHOD PRIVATE AppendTo : HRESULT
+VAR_INPUT
+	Candidate : BOOL; // TRUE: a candidate for NMS; FALSE: a detection
+	Rectangle : TcVnRectangle_DINT;
+	Score : REAL;
+	ClassId : DINT;
+	HrPrev : HRESULT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[IF NOT Candidate THEN
+	AppendTo := AppendDetection(Rectangle := Rectangle, Score := Score, ClassId := ClassId, HrPrev := HrPrev);
+	RETURN;
+END_IF
+AppendTo := F_VN_AppendToContainer_TcVnRectangle_DINT(stElement := Rectangle, ipContainer := candRectangles, hrPrev := HrPrev);
+AppendTo := F_VN_AppendToContainer_REAL(fElement := Score, ipContainer := candScores, hrPrev := AppendTo);
+AppendTo := F_VN_AppendToContainer_DINT(nElement := ClassId, ipContainer := candClassIds, hrPrev := AppendTo);]]></ST>
       </Implementation>
     </Method>
     <Method Name="OpenFlat" Id="{a4fe8cde-b9a3-47db-af1d-a0f7836682bc}">

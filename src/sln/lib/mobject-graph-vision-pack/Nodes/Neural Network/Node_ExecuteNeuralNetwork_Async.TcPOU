@@ -25,6 +25,7 @@ VAR
 	ipSrcImage : _ITcVnImage;
 	hrPrev : _HRESULT(S_OK);
 	outputNames : _STRING(''); // parameter
+	nInputChannels : _UDINT(0); // parameter: the channels the model wants, 0 for no check
 	ipDestImages : _ITcVnContainer;
 	ipDestImage : _ITcVnImage;
 	executionTimeMs : _REAL(0.0);
@@ -68,6 +69,7 @@ END_VAR
 AddInput('ipSrcImage', ipSrcImage);
 AddInput('hrPrev', hrPrev);
 AddParameter('outputNames', outputNames);
+AddParameter('nInputChannels', nInputChannels);
 AddOutput('ipDestImages', ipDestImages);
 AddOutput('ipDestImage', ipDestImage);
 AddOutput('executionTimeMs', executionTimeMs);
@@ -104,6 +106,8 @@ _worker := Worker;]]></ST>
       <Declaration><![CDATA[METHOD PROTECTED OnStart : E_AsyncResult
 VAR
 	hr : HRESULT;
+	channels : UDINT;
+	channelsMatch : BOOL;
 END_VAR
 ]]></Declaration>
       <Implementation>
@@ -126,6 +130,12 @@ IF NOT ipNeuralNetwork.IsValid THEN
 END_IF
 IF NOT ipSrcImage.IsValid THEN
 	OnStart := Fail('ipSrcImage must contain an image');
+	RETURN;
+END_IF
+// a wrong channel count makes OpenCV throw inside the inference
+channels := TensorChannelCount(Image := ipSrcImage.Value, Wanted := nInputChannels.Value, Matches => channelsMatch);
+IF NOT channelsMatch THEN
+	OnStart := Fail(CONCAT(CONCAT(CONCAT(CONCAT('The model wants ', UDINT_TO_STRING(nInputChannels.Value)), ' channels; ipSrcImage has '), UDINT_TO_STRING(channels)), ' (use MatchChannels)'));
 	RETURN;
 END_IF
 hr := F_VN_CopyImage(ipSrcImage := ipSrcImage.Value, ipDestImage := jobImage, hrPrev := S_OK);

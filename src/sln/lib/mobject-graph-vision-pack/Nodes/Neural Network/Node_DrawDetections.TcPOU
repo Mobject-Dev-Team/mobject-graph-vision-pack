@@ -135,7 +135,7 @@ IF count > 0 THEN
 				fFontScale := fFontScale.Value,
 				nThickness := 1,
 				eFontType := ETcVnFontType.TCVN_FT_HERSHEY_SIMPLEX,
-				aFontColor := GVL_COLOURS.RGBA_BLACK,
+				aFontColor := TextColour(colour), // black or white, whichever reads on the box colour
 				aBackgroundColor := colour,
 				eLineType := ETcVnLineType.TCVN_LT_8_CONNECTED,
 				hrPrev := hr);
@@ -256,6 +256,21 @@ END_VAR
 ELSE
 	ClassColour := GVL_COLOURS.RGBA_WHITE;
 END_CASE]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TextColour" Id="{8be51a4b-2c7d-42f9-9931-d03a360498b3}">
+      <Declaration><![CDATA[METHOD PRIVATE TextColour : TcVnVector4_LREAL
+VAR_INPUT
+	Background : TcVnVector4_LREAL;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[// perceived brightness (ITU-R BT.601 weights): black text on light colours, white on dark
+IF 0.299 * Background[0] + 0.587 * Background[1] + 0.114 * Background[2] >= 128 THEN
+	TextColour := GVL_COLOURS.RGBA_BLACK;
+ELSE
+	TextColour := GVL_COLOURS.RGBA_WHITE;
+END_IF]]></ST>
       </Implementation>
     </Method>
   </POU>

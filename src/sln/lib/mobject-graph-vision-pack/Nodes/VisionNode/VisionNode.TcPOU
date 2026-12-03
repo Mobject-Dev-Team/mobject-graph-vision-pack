@@ -7,6 +7,7 @@ VAR
 	watchdogCheckExtension : WatchdogCheckExtension('watchdog', THIS^);
 	// a failed call raises an alarm: the node's own 'hresult' output, read through a probe bound to it
 	functionFailedAlarm : FunctionFailedAlarm(THIS^);
+	nodeExceptionAlarm : NodeExceptionAlarm(THIS^); // the call threw instead of returning an HRESULT
 	hresultProbe : _HRESULT(S_OK);
 	hresultProbeTried : BOOL;
 	hresultProbeBound : BOOL;
@@ -22,15 +23,23 @@ END_VAR
     <Method Name="Execute" Id="{8505f98d-9e97-07b5-148b-0e469a2003d1}">
       <Declaration><![CDATA[METHOD PUBLIC Execute
 VAR
+	exception : __SYSTEM.ExceptionCode;
 END_VAR]]></Declaration>
       <Implementation>
         <ST><![CDATA[functionFailedAlarm.Clear();
+nodeExceptionAlarm.Clear();
 IF NOT preExecutionCheckExtension.Check() THEN
 	RETURN;
 END_IF
 
 watchdogCheckExtension.Start();
-SUPER^.Execute();
+// A Tc3_Vision call can throw rather than return an HRESULT (e.g. OpenCV refusing a neural network
+// input with the wrong channel count), and an uncaught exception stops the whole PLC runtime.
+__TRY
+	SUPER^.Execute();
+__CATCH(exception)
+	nodeExceptionAlarm.Raise(CONCAT(CONCAT('The call threw exception 16#', DWORD_TO_HEXSTR(TO_DWORD(exception), 8, FALSE)), ' instead of returning an error: check the input image (channels, shape, type)'));
+__ENDTRY
 watchdogCheckExtension.Stop();
 VisionNodeRaiseIfCallFailed();]]></ST>
       </Implementation>

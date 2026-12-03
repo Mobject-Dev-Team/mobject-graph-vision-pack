@@ -13,7 +13,8 @@ TestAsyncWithoutModelFailsAndQueuesNothing();
 TestSqueezeWithoutImageFailsItsCheck();
 TestSoftMaxRowsWithoutImageFailsItsCheck();
 TestDecodeDetectionsWithoutOutputFailsItsCheck();
-TestDrawDetectionsWithoutImageFailsItsCheck();]]></ST>
+TestDrawDetectionsWithoutImageFailsItsCheck();
+TestMatchChannelsWithoutImageFailsItsCheck();]]></ST>
     </Implementation>
     <Method Name="TestAsyncWithoutWorkerFails" Id="{fb95df62-5a1a-40af-a5dd-e42c6dc2b190}">
       <Declaration><![CDATA[METHOD TestAsyncWithoutWorkerFails
@@ -102,6 +103,21 @@ END_VAR
 node.PreExecutionCheck(checks);
 AssertTrue(Condition := checks.Failed, Message := 'DrawDetections should not run without an image');
 AssertEquals_STRING(Expected := 'ipSrcImage must contain an image', Actual := checks.Reason, Message := 'DrawDetections should say the image is missing');
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestMatchChannelsWithoutImageFailsItsCheck" Id="{6926ea0a-5e7a-4167-8f13-bbaa3546be36}">
+      <Declaration><![CDATA[METHOD TestMatchChannelsWithoutImageFailsItsCheck
+VAR
+	node : Node_MatchChannels;
+	checks : PreExecutionChecks;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestMatchChannelsWithoutImageFailsItsCheck');
+node.PreExecutionCheck(checks);
+AssertTrue(Condition := checks.Failed, Message := 'MatchChannels should not run without an image');
+AssertEquals_STRING(Expected := 'ipSrcImage must contain an image', Actual := checks.Reason, Message := 'MatchChannels should say the image is missing');
 TEST_FINISHED();]]></ST>
       </Implementation>
     </Method>
