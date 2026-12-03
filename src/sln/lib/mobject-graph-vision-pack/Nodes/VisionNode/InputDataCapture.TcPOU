@@ -8,7 +8,7 @@
 // to read its 'hrPrev' input.
 FUNCTION_BLOCK InputDataCapture IMPLEMENTS I_LinkSource
 VAR
-	captured : I_Datatype;
+	_captured : I_Datatype;
 END_VAR
 ]]></Declaration>
     <Implementation>
@@ -21,7 +21,7 @@ VAR_INPUT
 END_VAR
 ]]></Declaration>
       <Implementation>
-        <ST><![CDATA[captured := Target;
+        <ST><![CDATA[_captured := Target;
 TryHandleDataBindRequest := FALSE; // never bind: the port must not change]]></ST>
       </Implementation>
     </Method>
@@ -32,7 +32,29 @@ TryHandleDataBindRequest := FALSE; // never bind: the port must not change]]></S
 END_VAR
 ]]></Declaration>
         <Implementation>
-          <ST><![CDATA[Captured := captured;]]></ST>
+          <ST><![CDATA[Captured := _captured;]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
+    <Property Name="Data" Id="{5237e7c0-b96b-4ad0-bfae-790905aa487d}">
+      <Declaration><![CDATA[PROPERTY PUBLIC Data : I_Datatype]]></Declaration>
+      <Get Name="Get" Id="{bdcab404-d36a-4826-a8ba-159decd9f553}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[Data := 0; // offers no data of its own: it only reads the port it is offered]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
+    <Property Name="Name" Id="{17eb85e2-2171-475c-bab2-a3cc2ee54e18}">
+      <Declaration><![CDATA[PROPERTY PUBLIC Name : T_MAXSTRING]]></Declaration>
+      <Get Name="Get" Id="{be46a096-6999-4572-b27d-b1b65158ff84}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[Name := 'InputDataCapture';]]></ST>
         </Implementation>
       </Get>
     </Property>
