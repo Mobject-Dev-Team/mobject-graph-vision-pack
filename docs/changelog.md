@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.17.6-beta — a failure passed through hrPrev raises nothing downstream
+
+- `VisionNode` checks `hrPrev` first. When an earlier node has already failed, it skips the precheck and the call, copies `hrPrev` into `hresult` and raises nothing, which is what Tc3_Vision does with a failed `hrPrev`. Before, a chained node's precheck could still go red about the inputs the failed node never produced: on the dev PLC, `F_VN_GetAt_ITcVnImage` said "ipContainer must be a valid container" after a throwing `F_VN_ExecuteNeuralNetwork_MO`. Now only the node that failed is red, whatever follows it. `PreExecutionCheckExtension.ClearAlarm` clears a precheck alarm left from an earlier run.
+- 0.17.5 is confirmed on the dev PLC: after a caught exception, `hresult` reads 16#80004005, and a chained node passes it on quietly.
+- libTest references 0.17.6.
+
 ## v0.17.5-beta — a caught exception fails the node's hresult
 
 - fixed: after `VisionNode` caught an exception from its call (0.17.4), the node's `hresult` output still held its old value (S_OK), so a node chained through `hrPrev` ran as if nothing had failed. `hresult` is now set to E_FAIL (16#80004005), and the nodes after it pass the failure on quietly, as for any failed call. Only `NodeExceptionAlarm` is raised, not `FunctionFailedAlarm` as well.

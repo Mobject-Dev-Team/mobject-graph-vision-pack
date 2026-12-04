@@ -29,6 +29,17 @@ END_VAR]]></Declaration>
       <Implementation>
         <ST><![CDATA[functionFailedAlarm.Clear();
 nodeExceptionAlarm.Clear();
+// An earlier node already failed (hrPrev FAILED): pass its code on without checking or calling, as
+// Tc3_Vision itself would. Otherwise this node's precheck complains about the inputs the failed node
+// never produced, and two nodes go red instead of the one that failed.
+VisionNodeBindProbes();
+IF hrPrevData <> 0 AND_THEN hrPrevProbe.TryMakeReferenceTo(hrPrevData) AND_THEN FAILED(hrPrevProbe.Value) THEN
+	preExecutionCheckExtension.ClearAlarm();
+	IF hresultProbeBound THEN
+		hresultProbe.Value := hrPrevProbe.Value;
+	END_IF
+	RETURN;
+END_IF
 IF NOT preExecutionCheckExtension.Check() THEN
 	RETURN;
 END_IF
