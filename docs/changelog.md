@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.17.5-beta — a caught exception fails the node's hresult
+
+- fixed: after `VisionNode` caught an exception from its call (0.17.4), the node's `hresult` output still held its old value (S_OK), so a node chained through `hrPrev` ran as if nothing had failed. `hresult` is now set to E_FAIL (16#80004005), and the nodes after it pass the failure on quietly, as for any failed call. Only `NodeExceptionAlarm` is raised, not `FunctionFailedAlarm` as well.
+- 0.17.4's catch is now confirmed on the dev PLC: a 1-channel image into Depth Anything throws 16#E8A10001 inside OpenCV, and with `nInputChannels` 0 both the async node and the synchronous `_MO` node report it as an alarm. The runtime stays in Run, and the next run works. libTest 217/217 with the divide-by-zero case.
+- libTest references 0.17.5.
+
 ## v0.17.4-beta — a model can no longer stop the runtime; MatchChannels
 
 - fixed: a neural network input with the wrong channel count (a 1-channel image into Depth Anything) made OpenCV throw a C++ exception inside `F_VN_ExecuteNeuralNetwork_MO`. It didn't return an HRESULT, and the uncaught exception in NnTask stopped the whole PLC runtime (dev PLC, 2026-12-04). Now:

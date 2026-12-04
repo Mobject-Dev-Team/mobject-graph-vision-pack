@@ -24,6 +24,7 @@ END_VAR
       <Declaration><![CDATA[METHOD PUBLIC Execute
 VAR
 	exception : __SYSTEM.ExceptionCode;
+	threw : BOOL;
 END_VAR]]></Declaration>
       <Implementation>
         <ST><![CDATA[functionFailedAlarm.Clear();
@@ -38,9 +39,19 @@ watchdogCheckExtension.Start();
 __TRY
 	SUPER^.Execute();
 __CATCH(exception)
+	threw := TRUE;
 	nodeExceptionAlarm.Raise(CONCAT(CONCAT('The call threw exception 16#', DWORD_TO_HEXSTR(TO_DWORD(exception), 8, FALSE)), ' instead of returning an error: check the input image (channels, shape, type)'));
 __ENDTRY
 watchdogCheckExtension.Stop();
+IF threw THEN
+	// the call never returned, so 'hresult' still holds whatever it had: mark it failed, so nodes
+	// chained through hrPrev pass the failure on instead of running as if nothing happened
+	VisionNodeBindProbes();
+	IF hresultProbeBound THEN
+		hresultProbe.Value := DWORD_TO_DINT(16#80004005); // E_FAIL
+	END_IF
+	RETURN;
+END_IF
 VisionNodeRaiseIfCallFailed();]]></ST>
       </Implementation>
     </Method>
@@ -58,8 +69,6 @@ END_VAR
       <Declaration><![CDATA[// A long name: a PRIVATE method's name is taken for every FB extending this one.
 METHOD PRIVATE VisionNodeRaiseIfCallFailed
 VAR
-	port : I_OutputPort;
-	inputPort : I_InputPort;
 	slash : INT;
 	functionName : T_MAXSTRING;
 END_VAR
@@ -70,16 +79,7 @@ END_VAR
 // failed call shows as a red node with its code instead of an empty output. A node without an
 // 'hresult' output is left alone. A failure that arrived through 'hrPrev' is not raised again:
 // Tc3_Vision passes it on without running, and the node it came from has already raised it.
-IF NOT hresultProbeTried THEN
-	hresultProbeTried := TRUE;
-	IF OutputPorts.TryGetOutputPortByName('hresult', port) THEN
-		hresultProbeBound := port.TryHandleDataBindRequest(hresultProbe);
-	END_IF
-	IF InputPorts.TryGetInputPortByName('hrPrev', inputPort) THEN
-		inputPort.TryConnectTo(hrPrevCapture); // declines by design: the port is left as it was
-		hrPrevData := hrPrevCapture.Captured;
-	END_IF
-END_IF
+VisionNodeBindProbes();
 IF NOT hresultProbeBound OR_ELSE SUCCEEDED(hresultProbe.Value) THEN
 	RETURN;
 END_IF
@@ -95,6 +95,29 @@ WHILE slash > 0 DO
 	slash := FIND(functionName, '/');
 END_WHILE
 functionFailedAlarm.Raise(FunctionName := functionName, HResult := hresultProbe.Value);]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="VisionNodeBindProbes" Id="{ef1260d7-b89c-4fda-a6a5-b6f7c799a22d}">
+      <Declaration><![CDATA[// A long name: a PRIVATE method's name is taken for every FB extending this one.
+METHOD PRIVATE VisionNodeBindProbes
+VAR
+	port : I_OutputPort;
+	inputPort : I_InputPort;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[// once: a probe referring to the node's 'hresult' output, and the data behind its 'hrPrev' input
+IF hresultProbeTried THEN
+	RETURN;
+END_IF
+hresultProbeTried := TRUE;
+IF OutputPorts.TryGetOutputPortByName('hresult', port) THEN
+	hresultProbeBound := port.TryHandleDataBindRequest(hresultProbe);
+END_IF
+IF InputPorts.TryGetInputPortByName('hrPrev', inputPort) THEN
+	inputPort.TryConnectTo(hrPrevCapture); // declines by design: the port is left as it was
+	hrPrevData := hrPrevCapture.Captured;
+END_IF]]></ST>
       </Implementation>
     </Method>
   </POU>
