@@ -32,12 +32,17 @@ nodeExceptionAlarm.Clear();
 // An earlier node already failed (hrPrev FAILED): pass its code on without checking or calling, as
 // Tc3_Vision itself would. Otherwise this node's precheck complains about the inputs the failed node
 // never produced, and two nodes go red instead of the one that failed.
+// The node still counts as having run: its 'hresult' carries the failure, and the nodes chained to
+// it (a Display/HRESULT, the next hrPrev) must run to see it. Left NOT_RUN, the graph would mark it
+// skipped at the end of the pass and skip everything downstream with it. A disabled node takes the
+// normal path, where Node.Execute marks it skipped.
 VisionNodeBindProbes();
-IF hrPrevData <> 0 AND_THEN hrPrevProbe.TryMakeReferenceTo(hrPrevData) AND_THEN FAILED(hrPrevProbe.Value) THEN
+IF NOT Disabled AND_THEN hrPrevData <> 0 AND_THEN hrPrevProbe.TryMakeReferenceTo(hrPrevData) AND_THEN FAILED(hrPrevProbe.Value) THEN
 	preExecutionCheckExtension.ClearAlarm();
 	IF hresultProbeBound THEN
 		hresultProbe.Value := hrPrevProbe.Value;
 	END_IF
+	SetOutcome(E_NodeOutcome.RAN);
 	RETURN;
 END_IF
 IF NOT preExecutionCheckExtension.Check() THEN

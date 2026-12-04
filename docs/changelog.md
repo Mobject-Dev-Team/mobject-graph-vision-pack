@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.17.7-beta — a node passing a failure on counts as run
+
+- fixed: in 0.17.6 a node that passed a failed `hrPrev` on returned before `Node.Execute`, so its outcome stayed NOT_RUN. The graph then marked it skipped at the end of the pass and skipped every node fed by it, including a `Display/HRESULT` on its `hresult`, which read 0 (S_OK) after a failure. On the dev PLC, `F_VN_GetAt_ITcVnImage` and `F_VN_ConvertElementTypeExp` chained to a throwing `_MO` both came back skipped. The node now sets its outcome to RAN, so `hresult` (16#80004005 there) reaches whatever is chained to it. Its other outputs stay empty. A disabled node is still skipped as before.
+- 0.17.6 is confirmed on the dev PLC: only the `_MO` node goes red, and libTest passes 217/217.
+- libTest references 0.17.7.
+
 ## v0.17.6-beta — a failure passed through hrPrev raises nothing downstream
 
 - `VisionNode` checks `hrPrev` first. When an earlier node has already failed, it skips the precheck and the call, copies `hrPrev` into `hresult` and raises nothing, which is what Tc3_Vision does with a failed `hrPrev`. Before, a chained node's precheck could still go red about the inputs the failed node never produced: on the dev PLC, `F_VN_GetAt_ITcVnImage` said "ipContainer must be a valid container" after a throwing `F_VN_ExecuteNeuralNetwork_MO`. Now only the node that failed is red, whatever follows it. `PreExecutionCheckExtension.ClearAlarm` clears a precheck alarm left from an earlier run.
