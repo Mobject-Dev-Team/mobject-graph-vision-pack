@@ -3,7 +3,6 @@
 ## v0.17.7-beta — a node passing a failure on counts as run
 
 - fixed: in 0.17.6 a node that passed a failed `hrPrev` on returned before `Node.Execute`, so its outcome stayed NOT_RUN. The graph then marked it skipped at the end of the pass and skipped every node fed by it, including a `Display/HRESULT` on its `hresult`, which read 0 (S_OK) after a failure. On the dev PLC, `F_VN_GetAt_ITcVnImage` and `F_VN_ConvertElementTypeExp` chained to a throwing `_MO` both came back skipped. The node now sets its outcome to RAN, so `hresult` (16#80004005 there) reaches whatever is chained to it. Its other outputs stay empty. A disabled node is still skipped as before.
-- a node whose precheck fails now sets `hresult` to INVALIDPARM (16#9811070B, what Tc3_Vision returns for an invalid input) instead of leaving it at S_OK. Its precheck alarm stays red and the nodes fed by it are still skipped. The rule is now the same everywhere: a node that didn't succeed never reports S_OK.
 - 0.17.6 is confirmed on the dev PLC: only the `_MO` node goes red, and libTest passes 217/217.
 - libTest references 0.17.7.
 
