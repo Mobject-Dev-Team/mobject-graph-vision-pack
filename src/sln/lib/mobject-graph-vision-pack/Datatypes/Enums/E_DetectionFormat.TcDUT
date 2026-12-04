@@ -1,0 +1,15 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.18">
+  <DUT Name="E_DetectionFormat" Id="{6ef9a32b-58d9-4156-b5eb-1b0d20c24f27}">
+    <Declaration><![CDATA[{attribute 'qualified_only'}
+// The output layouts DecodeDetections can read.
+TYPE E_DetectionFormat :
+(
+	YOLO_V8 := 0, // [1, 4+nc, N]: cx, cy, w, h, then one score per class (YOLOv8, YOLO11); NMS needed
+	YOLO_END2END := 1, // [1, N, 6]: x1, y1, x2, y2, score, class (YOLOv10, YOLO26); no NMS
+	DETR := 2 // logits [1, N, nc+1] and boxes [1, N, 4] as normalised cx, cy, w, h (DETR, YOLOS)
+) DINT;
+END_TYPE
+]]></Declaration>
+  </DUT>
+</TcPlcObject>

@@ -9,7 +9,7 @@
 // editor meanwhile. Use it instead of F_VN_ExecuteNeuralNetwork_MO for anything slower than a
 // cycle or two.
 //
-// outputNames picks the outputs by name, ';'-separated and exactly as
+// outputNames picks the outputs by name, separated by ';' or ',' and spelt exactly as
 // F_VN_GetNeuralNetworkLayerNames gives them (the model's Display lists them); empty returns every
 // unconnected output. ipDestImages holds them in that order; ipDestImage is the first, for models
 // with one output. A 3-D output such as [1,100,92] needs SqueezeImage (or F_VN_ReshapeImage) before
@@ -25,6 +25,7 @@ VAR
 	ipSrcImage : _ITcVnImage;
 	hrPrev : _HRESULT(S_OK);
 	outputNames : _STRING(''); // parameter
+	nInputChannels : _UDINT(0); // parameter: the channels the model wants, 0 for no check
 	ipDestImages : _ITcVnContainer;
 	ipDestImage : _ITcVnImage;
 	executionTimeMs : _REAL(0.0);
@@ -68,6 +69,7 @@ END_VAR
 AddInput('ipSrcImage', ipSrcImage);
 AddInput('hrPrev', hrPrev);
 AddParameter('outputNames', outputNames);
+AddParameter('nInputChannels', nInputChannels);
 AddOutput('ipDestImages', ipDestImages);
 AddOutput('ipDestImage', ipDestImage);
 AddOutput('executionTimeMs', executionTimeMs);
@@ -104,6 +106,8 @@ _worker := Worker;]]></ST>
       <Declaration><![CDATA[METHOD PROTECTED OnStart : E_AsyncResult
 VAR
 	hr : HRESULT;
+	channels : UDINT;
+	channelsMatch : BOOL;
 END_VAR
 ]]></Declaration>
       <Implementation>
@@ -126,6 +130,12 @@ IF NOT ipNeuralNetwork.IsValid THEN
 END_IF
 IF NOT ipSrcImage.IsValid THEN
 	OnStart := Fail('ipSrcImage must contain an image');
+	RETURN;
+END_IF
+// a wrong channel count makes OpenCV throw inside the inference
+channels := TensorChannelCount(Image := ipSrcImage.Value, Wanted := nInputChannels.Value, Matches => channelsMatch);
+IF NOT channelsMatch THEN
+	OnStart := Fail(CONCAT(CONCAT(CONCAT(CONCAT('The model wants ', UDINT_TO_STRING(nInputChannels.Value)), ' channels; ipSrcImage has '), UDINT_TO_STRING(channels)), ' (use MatchChannels)'));
 	RETURN;
 END_IF
 hr := F_VN_CopyImage(ipSrcImage := ipSrcImage.Value, ipDestImage := jobImage, hrPrev := S_OK);
@@ -221,6 +231,7 @@ VAR
 	rest : T_MAXSTRING;
 	name : T_MAXSTRING;
 	split : INT;
+	comma : INT;
 	nameContainer : ITcVnContainer;
 END_VAR
 ]]></Declaration>
@@ -236,7 +247,12 @@ BuildOutputNames := F_VN_CreateContainer(
 	hrPrev := S_OK);
 rest := outputNames.Value;
 WHILE rest <> '' AND SUCCEEDED(BuildOutputNames) DO
+	// ';' or ',' separates names; spaces around a name are dropped
 	split := FIND(rest, ';');
+	comma := FIND(rest, ',');
+	IF comma > 0 AND (split = 0 OR comma < split) THEN
+		split := comma;
+	END_IF
 	IF split = 0 THEN
 		name := rest;
 		rest := '';
@@ -244,6 +260,12 @@ WHILE rest <> '' AND SUCCEEDED(BuildOutputNames) DO
 		name := LEFT(rest, split - 1);
 		rest := DELETE(rest, split, 1);
 	END_IF
+	WHILE LEFT(name, 1) = ' ' DO
+		name := DELETE(name, 1, 1);
+	END_WHILE
+	WHILE RIGHT(name, 1) = ' ' DO
+		name := LEFT(name, LEN(name) - 1);
+	END_WHILE
 	IF name <> '' THEN
 		BuildOutputNames := F_VN_CreateContainerFromArray(
 			pData := ADR(name),

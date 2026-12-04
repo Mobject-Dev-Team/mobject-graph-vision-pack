@@ -242,15 +242,23 @@ Publish();]]></ST>
 VAR
 	startTicks : ULINT;
 	endTicks : ULINT;
+	exception : __SYSTEM.ExceptionCode;
 END_VAR
 ]]></Declaration>
       <Implementation>
         <ST><![CDATA[startTicks := Ticks();
-_result := _executor.Execute(
-	Network := _network,
-	Image := _image,
-	OutputNames := _outputNames,
-	Outputs := _outputs);
+// OpenCV can throw inside the inference (e.g. the wrong channel count) instead of returning an
+// HRESULT; uncaught, that stops the whole runtime. Caught, the job fails and the worker carries on.
+__TRY
+	_result := _executor.Execute(
+		Network := _network,
+		Image := _image,
+		OutputNames := _outputNames,
+		Outputs := _outputs);
+__CATCH(exception)
+	_result := DWORD_TO_DINT(16#80004005); // E_FAIL
+	_reason := CONCAT(CONCAT('The model threw exception 16#', DWORD_TO_HEXSTR(TO_DWORD(exception), 8, FALSE)), ' on this input: check its channels and shape (nInputChannels, MatchChannels)');
+__ENDTRY
 endTicks := Ticks();
 IF endTicks > startTicks THEN
 	_executionTimeMs := ULINT_TO_REAL(endTicks - startTicks) / 10000.0; // 100 ns ticks

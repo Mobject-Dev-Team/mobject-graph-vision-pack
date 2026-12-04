@@ -55,5 +55,13 @@ IF NOT __QUERYINTERFACE(Parent, parentAsPreCheckedNode) THEN
 END_IF]]></ST>
       </Implementation>
     </Method>
+    <Method Name="ClearAlarm" Id="{9170b652-1e8b-4976-89e0-4999b9d1f3ff}">
+      <Declaration><![CDATA[METHOD PUBLIC ClearAlarm
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[// the node was not checked this run (an earlier node failed): no alarm from an earlier run may linger
+preExecutionCheckFailedAlarm.Clear();]]></ST>
+      </Implementation>
+    </Method>
   </POU>
 </TcPlcObject>
