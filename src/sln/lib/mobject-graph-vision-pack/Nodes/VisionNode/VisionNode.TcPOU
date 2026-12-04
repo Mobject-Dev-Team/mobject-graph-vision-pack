@@ -46,6 +46,12 @@ IF NOT Disabled AND_THEN hrPrevData <> 0 AND_THEN hrPrevProbe.TryMakeReferenceTo
 	RETURN;
 END_IF
 IF NOT preExecutionCheckExtension.Check() THEN
+	// the precheck alarm says why, and the node stays skipped with everything fed by it; but a node
+	// that didn't succeed never leaves 'hresult' at S_OK. INVALIDPARM is what Tc3_Vision itself
+	// returns for an invalid input, so a display on it reads as the cause.
+	IF hresultProbeBound THEN
+		hresultProbe.Value := DWORD_TO_DINT(16#9811070B); // INVALIDPARM
+	END_IF
 	RETURN;
 END_IF
 
