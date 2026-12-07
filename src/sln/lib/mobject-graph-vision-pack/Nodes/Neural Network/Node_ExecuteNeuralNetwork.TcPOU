@@ -61,7 +61,11 @@ AddParameter('nInputChannels', nInputChannels);
 AddOutput('ipDestImages', ipDestImages);
 AddOutput('ipDestImage', ipDestImage);
 AddOutput('executionTimeMs', executionTimeMs);
-AddOutput('hresult', hresult);]]></ST>
+AddOutput('hresult', hresult);
+// F_VN_ExecuteNeuralNetwork_MO ignores the watchdog: a model slower than watchdogTimeInUs still runs to
+// the end and returns S_WATCHDOGTIMEOUT (16#256), and the expired watchdog then aborts the
+// F_VN_GetAt_ITcVnImage after it, leaving ipDestImage empty (Depth Anything on the dev PLC, 0.17.9).
+watchdogCheckExtension.Disable();]]></ST>
       </Implementation>
     </Method>
     <Method Name="FB_exit" Id="{924e2c43-7de0-4741-87cb-eaa67883c5fb}">
@@ -127,6 +131,9 @@ END_IF
 IF SUCCEEDED(hresult.Value) AND ipDestImages.Value <> 0 THEN
 	// the first output on its own, for single-output models; its own reference
 	hr := F_VN_GetAt_ITcVnImage(ipContainer := ipDestImages.Value, ipElement := ipDestImage.Value, nIndex := 0, hrPrev := S_OK);
+	IF FAILED(hr) THEN
+		hresult.Value := hr; // the node didn't produce what it promises: say so, and raise the alarm
+	END_IF
 END_IF]]></ST>
       </Implementation>
     </Method>

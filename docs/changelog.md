@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.17.10-beta — ExecuteNeuralNetwork's ipDestImage is no longer empty after a slow model
+
+- fixed: with a model slower than the node's watchdog (`watchdogTimeInUs`, default 0.5 s), `ExecuteNeuralNetwork` returned hresult 16#256 (S_WATCHDOGTIMEOUT, a success code) and an empty `ipDestImage`, although `ipDestImages` held the output. `F_VN_ExecuteNeuralNetwork_MO` ignores the watchdog and runs to the end; the expired watchdog then aborted the `F_VN_GetAt_ITcVnImage` after it. On the dev PLC: Depth Anything V2 small, 4.2 s. The node now disables its watchdog (`WatchdogCheckExtension.Disable`, new), which also applies to the deprecated `ExecuteNeuralNetwork_Async`.
+- `ExecuteNeuralNetwork` no longer drops a failed `F_VN_GetAt_ITcVnImage`: its code becomes the node's `hresult`, and the node raises its alarm.
+- fixed: any vision node with `watchdogTimeInUs` 0 raised a false alarm, "Watchdog, Msg : OUTOFRANGE, Code : 16#734". `WatchdogCheckExtension.Start` started nothing, but `Stop` still called `F_VN_StopWatchdog`. Now `Stop` only stops a watchdog that `Start` started.
+- libTest references 0.17.10.
+
 ## v0.17.9-beta — neural networks run as a plain blocking call; the model task is gone
 
 - removed: `NeuralNetworkWorker`, `I_NeuralNetworkWorker`, `NeuralNetworkExecutor`, `I_NeuralNetworkExecutor`, `E_NeuralNetworkJobState` and `VisionPack.UseNeuralNetworkWorker` (Ben, 2026-12-07). A graph is now fully self-contained, with no project task or helper to set up. The worker bought no responsiveness: while any task of the PLC project is mid-cycle, every ADS call to the runtime waits until the cycle ends, so a 4.3 s NnTask cycle held the editor's poll exactly as long as an inline call did. On real-time hardware, TwinCAT's job pools already spread a long Vision call.
