@@ -1165,7 +1165,8 @@ VAR
 	node_SoftMaxRows : Node_SoftMaxRows;
 	node_DecodeDetections : Node_DecodeDetections;
 	node_DrawDetections : Node_DrawDetections;
-	node_ExecuteNeuralNetwork_Async : Node_ExecuteNeuralNetwork_Async; // runs in the model task (NeuralNetworkWorker)
+	node_ExecuteNeuralNetwork : Node_ExecuteNeuralNetwork;
+	node_ExecuteNeuralNetwork_Async : Node_ExecuteNeuralNetwork_Async; // deprecated: the 0.17.0-0.17.8 name, so old graphs load
 	
 END_VAR
 ]]></Declaration>
@@ -2336,19 +2337,10 @@ NodeFactory.AddNodeAsPrototype('Vision/Neural Network/SqueezeImage', node_Squeez
 NodeFactory.AddNodeAsPrototype('Vision/Neural Network/SoftMaxRows', node_SoftMaxRows);
 NodeFactory.AddNodeAsPrototype('Vision/Neural Network/DecodeDetections', node_DecodeDetections);
 NodeFactory.AddNodeAsPrototype('Vision/Neural Network/DrawDetections', node_DrawDetections);
+NodeFactory.AddNodeAsPrototype('Vision/Neural Network/ExecuteNeuralNetwork', node_ExecuteNeuralNetwork);
 NodeFactory.AddNodeAsPrototype('Vision/Neural Network/ExecuteNeuralNetwork_Async', node_ExecuteNeuralNetwork_Async);
 
 ]]></ST>
-      </Implementation>
-    </Method>
-    <Method Name="UseNeuralNetworkWorker" Id="{42256775-9750-4558-84bf-1f7bcebf6e28}">
-      <Declaration><![CDATA[METHOD PUBLIC UseNeuralNetworkWorker
-VAR_INPUT
-	Worker : I_NeuralNetworkWorker;
-END_VAR
-]]></Declaration>
-      <Implementation>
-        <ST><![CDATA[node_ExecuteNeuralNetwork_Async.Initialize(Worker);]]></ST>
       </Implementation>
     </Method>
   </POU>

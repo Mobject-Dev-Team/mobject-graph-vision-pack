@@ -1,0 +1,142 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.18">
+  <POU Name="ExecuteNeuralNetwork_TestSuite" Id="{8746c13e-f575-4b41-9575-0dfbf6adbee8}" SpecialFunc="None">
+    <Declaration><![CDATA[// ExecuteNeuralNetwork (vision 0.17.9, synchronous) without a model: the failure a user sees first,
+// how outputNames is split, and the exception guard. Running a real model needs an ONNX file and
+// the TF7810 licence: tested on the PLC.
+FUNCTION_BLOCK ExecuteNeuralNetwork_TestSuite EXTENDS TcUnit.FB_TestSuite
+VAR
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[TestWithoutModelFailsItsCheck();
+TestWithoutModelReportsInvalidParm();
+TestEmptyOutputNamesMeansEveryOutput();
+TestOutputNamesSplitOnCommaAndSemicolon();
+TestFailedHrPrevBuildsNoList();
+TestExceptionIsCaughtAndFailsTheNode();
+TestDeprecatedAsyncNameIsTheSameNode();]]></ST>
+    </Implementation>
+    <Method Name="TestWithoutModelFailsItsCheck" Id="{31f8d8c2-a852-499c-8b02-722942c6c0b9}">
+      <Declaration><![CDATA[METHOD TestWithoutModelFailsItsCheck
+VAR
+	node : Node_ExecuteNeuralNetwork;
+	checks : PreExecutionChecks;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestWithoutModelFailsItsCheck');
+node.PreExecutionCheck(checks);
+AssertTrue(Condition := checks.Failed, Message := 'ExecuteNeuralNetwork should not run without a model');
+AssertEquals_STRING(Expected := 'No model loaded', Actual := checks.Reason, Message := 'ExecuteNeuralNetwork should say the model is missing');
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestWithoutModelReportsInvalidParm" Id="{658898af-34d9-44d3-8a7a-3b7bac6cd5bf}">
+      <Declaration><![CDATA[METHOD TestWithoutModelReportsInvalidParm
+VAR
+	node : TestExecuteNeuralNetwork;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestWithoutModelReportsInvalidParm');
+// a plain blocking call: no model task, no waiting; it fails its precheck at once
+node.Execute();
+AssertEquals_DINT(Expected := DWORD_TO_DINT(16#9811070B), Actual := node.Result, Message := 'a failed precheck should set hresult to INVALIDPARM (16#9811070B)');
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestEmptyOutputNamesMeansEveryOutput" Id="{d392669a-b3e4-4470-a4ed-688fc50556f7}">
+      <Declaration><![CDATA[METHOD TestEmptyOutputNamesMeansEveryOutput
+VAR
+	node : TestExecuteNeuralNetwork;
+	hr : HRESULT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestEmptyOutputNamesMeansEveryOutput');
+node.SetOutputNames('');
+hr := node.BuildOutputNames(S_OK);
+AssertEquals_DINT(Expected := S_OK, Actual := hr, Message := 'an empty outputNames should not fail');
+AssertTrue(Condition := node.OutputNameList = 0, Message := 'an empty outputNames should pass no list, so every unconnected output is returned');
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestOutputNamesSplitOnCommaAndSemicolon" Id="{4287ee6c-ed42-4f0b-b50b-af2ec6248f9b}">
+      <Declaration><![CDATA[METHOD TestOutputNamesSplitOnCommaAndSemicolon
+VAR
+	node : TestExecuteNeuralNetwork;
+	hr : HRESULT;
+	count : ULINT;
+	name : ITcVnContainer;
+	length : ULINT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestOutputNamesSplitOnCommaAndSemicolon');
+// 'logits,pred_boxes' was once read as one name; both separators split, and spaces are dropped
+node.SetOutputNames(' logits , pred_boxes;depth ');
+hr := node.BuildOutputNames(S_OK);
+AssertTrue(Condition := SUCCEEDED(hr), Message := 'building the list should succeed');
+hr := F_VN_GetNumberOfElements(ipContainer := node.OutputNameList, nNumberOfElements := count, hrPrev := hr);
+AssertEquals_ULINT(Expected := 3, Actual := count, Message := 'three names separated by , and ; should give three entries');
+hr := F_VN_GetAt_ITcVnContainer(ipSrcContainer := node.OutputNameList, ipDestContainer := name, nIndex := 1, hrPrev := hr);
+hr := F_VN_GetNumberOfElements(ipContainer := name, nNumberOfElements := length, hrPrev := hr);
+AssertTrue(Condition := SUCCEEDED(hr), Message := 'the second name should be readable');
+AssertEquals_ULINT(Expected := 10, Actual := length, Message := 'the second name should be pred_boxes, with no spaces');
+IF name <> 0 THEN
+	name.TcRelease();
+END_IF
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestFailedHrPrevBuildsNoList" Id="{edc0e72f-c312-449b-b34d-78759dc95036}">
+      <Declaration><![CDATA[METHOD TestFailedHrPrevBuildsNoList
+VAR
+	node : TestExecuteNeuralNetwork;
+	hr : HRESULT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestFailedHrPrevBuildsNoList');
+node.SetOutputNames('logits');
+hr := node.BuildOutputNames(DWORD_TO_DINT(16#80004005));
+AssertEquals_DINT(Expected := DWORD_TO_DINT(16#80004005), Actual := hr, Message := 'a failed hrPrev should be passed on');
+AssertTrue(Condition := node.OutputNameList = 0, Message := 'nothing should be built after a failure');
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestExceptionIsCaughtAndFailsTheNode" Id="{6c4462c3-8ef5-4027-8777-31d9da41e398}">
+      <Declaration><![CDATA[METHOD TestExceptionIsCaughtAndFailsTheNode
+VAR
+	node : TestExecuteNeuralNetwork;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestExceptionIsCaughtAndFailsTheNode');
+// as OpenCV throwing inside the inference: caught, alarmed, hresult E_FAIL, and the runtime carries on
+node.SetThrowException(TRUE);
+node.Execute();
+// only VisionNode's catch sets E_FAIL here: the call never returned
+AssertEquals_DINT(Expected := DWORD_TO_DINT(16#80004005), Actual := node.Result, Message := 'a caught exception should set hresult to E_FAIL');
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestDeprecatedAsyncNameIsTheSameNode" Id="{f63c23e1-d0f9-408a-a293-c4b3bcbc136e}">
+      <Declaration><![CDATA[METHOD TestDeprecatedAsyncNameIsTheSameNode
+VAR
+	node : Node_ExecuteNeuralNetwork_Async;
+	checks : PreExecutionChecks;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestDeprecatedAsyncNameIsTheSameNode');
+// graphs saved with ExecuteNeuralNetwork_Async (0.17.0 to 0.17.8) load as the synchronous node
+node.PreExecutionCheck(checks);
+AssertTrue(Condition := checks.Failed, Message := 'the old name should check its inputs as ExecuteNeuralNetwork does');
+AssertEquals_STRING(Expected := 'No model loaded', Actual := checks.Reason, Message := 'the old name should say the model is missing');
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+  </POU>
+</TcPlcObject>

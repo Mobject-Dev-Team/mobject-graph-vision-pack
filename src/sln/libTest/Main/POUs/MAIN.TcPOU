@@ -95,8 +95,8 @@ VAR
     Vision511Nodes_TestSuite : Vision511Nodes_TestSuite;
     NeuralNetworkNodes_TestSuite : NeuralNetworkNodes_TestSuite;
     _ITcVnNeuralNetwork_TestSuite : _ITcVnNeuralNetwork_TestSuite;
-    NeuralNetworkWorker_TestSuite : NeuralNetworkWorker_TestSuite;
-    NeuralNetworkAsyncNodes_TestSuite : NeuralNetworkAsyncNodes_TestSuite;
+    ExecuteNeuralNetwork_TestSuite : ExecuteNeuralNetwork_TestSuite;
+    NeuralNetworkHelperNodes_TestSuite : NeuralNetworkHelperNodes_TestSuite;
 	
 END_VAR
 ]]></Declaration>

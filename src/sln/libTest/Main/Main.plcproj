@@ -88,13 +88,13 @@
     <Compile Include="Tests\Nodes\Vision511Nodes_TestSuite.TcPOU">
       <SubType>Code</SubType>
     </Compile>
-    <Compile Include="Tests\Workers\FakeNeuralNetworkExecutor.TcPOU">
+    <Compile Include="Tests\Nodes\ExecuteNeuralNetwork_TestSuite.TcPOU">
       <SubType>Code</SubType>
     </Compile>
-    <Compile Include="Tests\Workers\NeuralNetworkWorker_TestSuite.TcPOU">
+    <Compile Include="Tests\Mocks\TestExecuteNeuralNetwork.TcPOU">
       <SubType>Code</SubType>
     </Compile>
-    <Compile Include="Tests\Nodes\NeuralNetworkAsyncNodes_TestSuite.TcPOU">
+    <Compile Include="Tests\Nodes\NeuralNetworkHelperNodes_TestSuite.TcPOU">
       <SubType>Code</SubType>
     </Compile>
   </ItemGroup>
@@ -148,7 +148,7 @@
     <LibraryReference Include="mobject-core,0.10.0,mobject">
       <Namespace>mobject_core</Namespace>
     </LibraryReference>
-    <LibraryReference Include="mobject-graph-vision-pack,0.17.8,mobject">
+    <LibraryReference Include="mobject-graph-vision-pack,0.17.9,mobject">
       <Namespace>mobject_graph_vision_pack</Namespace>
     </LibraryReference>
   </ItemGroup>
@@ -159,7 +159,6 @@
   </ItemGroup>
   <ItemGroup>
     <Folder Include="Tests\Nodes" />
-    <Folder Include="Tests\Workers" />
     <LibraryReference Include="mobject-graph,0.20.1,mobject">
       <Namespace>mobject_graph</Namespace>
     </LibraryReference>

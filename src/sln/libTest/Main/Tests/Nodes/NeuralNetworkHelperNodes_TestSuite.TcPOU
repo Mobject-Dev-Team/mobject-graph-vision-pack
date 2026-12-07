@@ -1,51 +1,19 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.18">
-  <POU Name="NeuralNetworkAsyncNodes_TestSuite" Id="{8a37827d-7cfe-4167-a510-a786c673ea8c}" SpecialFunc="None">
-    <Declaration><![CDATA[// ExecuteNeuralNetwork_Async and SqueezeImage without a model: the failures a user sees first.
-// Running a real model in the model task needs an ONNX file and the TF7810 licence: tested on the PLC.
-FUNCTION_BLOCK NeuralNetworkAsyncNodes_TestSuite EXTENDS TcUnit.FB_TestSuite
+  <POU Name="NeuralNetworkHelperNodes_TestSuite" Id="{8a37827d-7cfe-4167-a510-a786c673ea8c}" SpecialFunc="None">
+    <Declaration><![CDATA[// The neural network helper nodes (SqueezeImage, SoftMaxRows, DecodeDetections, DrawDetections,
+// MatchChannels) without an input: the failures a user sees first. ExecuteNeuralNetwork has its own suite.
+FUNCTION_BLOCK NeuralNetworkHelperNodes_TestSuite EXTENDS TcUnit.FB_TestSuite
 VAR
 END_VAR
 ]]></Declaration>
     <Implementation>
-      <ST><![CDATA[TestAsyncWithoutWorkerFails();
-TestAsyncWithoutModelFailsAndQueuesNothing();
-TestSqueezeWithoutImageFailsItsCheck();
+      <ST><![CDATA[TestSqueezeWithoutImageFailsItsCheck();
 TestSoftMaxRowsWithoutImageFailsItsCheck();
 TestDecodeDetectionsWithoutOutputFailsItsCheck();
 TestDrawDetectionsWithoutImageFailsItsCheck();
 TestMatchChannelsWithoutImageFailsItsCheck();]]></ST>
     </Implementation>
-    <Method Name="TestAsyncWithoutWorkerFails" Id="{fb95df62-5a1a-40af-a5dd-e42c6dc2b190}">
-      <Declaration><![CDATA[METHOD TestAsyncWithoutWorkerFails
-VAR
-	node : Node_ExecuteNeuralNetwork_Async;
-END_VAR
-]]></Declaration>
-      <Implementation>
-        <ST><![CDATA[TEST('TestAsyncWithoutWorkerFails');
-// a project with no model task (the starter): a clear failure, never an inline run
-node.Execute();
-AssertTrue(Condition := node.Outcome = E_NodeOutcome.FAILED, Message := 'without a worker the node should fail');
-TEST_FINISHED();]]></ST>
-      </Implementation>
-    </Method>
-    <Method Name="TestAsyncWithoutModelFailsAndQueuesNothing" Id="{2100f150-b751-4dd6-9008-b91d2d017d02}">
-      <Declaration><![CDATA[METHOD TestAsyncWithoutModelFailsAndQueuesNothing
-VAR
-	node : Node_ExecuteNeuralNetwork_Async;
-	worker : NeuralNetworkWorker;
-END_VAR
-]]></Declaration>
-      <Implementation>
-        <ST><![CDATA[TEST('TestAsyncWithoutModelFailsAndQueuesNothing');
-node.Initialize(worker);
-node.Execute();
-AssertTrue(Condition := node.Outcome = E_NodeOutcome.FAILED, Message := 'without a model the node should fail');
-AssertTrue(Condition := worker.State = E_NeuralNetworkJobState.IDLE, Message := 'nothing should be queued without a model');
-TEST_FINISHED();]]></ST>
-      </Implementation>
-    </Method>
     <Method Name="TestSqueezeWithoutImageFailsItsCheck" Id="{0d9372ad-8a81-41e2-b016-a22c39c380f9}">
       <Declaration><![CDATA[METHOD TestSqueezeWithoutImageFailsItsCheck
 VAR

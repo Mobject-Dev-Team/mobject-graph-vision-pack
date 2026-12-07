@@ -1,0 +1,246 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.18">
+  <POU Name="Node_ExecuteNeuralNetwork" Id="{b9dc0987-f935-4fe4-bdb5-2394b18850ca}" SpecialFunc="None">
+    <Declaration><![CDATA[{attribute 'linkalways'}
+{attribute 'no_explicit_call' := 'This FB is a CLASS and must be accessed using methods or properties'}
+{attribute 'enable_dynamic_creation'}
+// Runs a loaded neural network (ITcVnNeuralNetwork, e.g. from LoadNeuralNetwork_FromResource) on a
+// preprocessed input tensor, as F_VN_ExecuteNeuralNetwork_MO, with the outputs picked by name.
+// The call blocks the graph's task until the inference ends (tens of ms to seconds); on real-time
+// hardware TwinCAT's job pools spread the work.
+//
+// outputNames picks the outputs by name, separated by ';' or ',' and spelt exactly as
+// F_VN_GetNeuralNetworkLayerNames gives them (the model's Display lists them); empty returns every
+// unconnected output. ipDestImages holds them in that order; ipDestImage is the first, for models
+// with one output. A 3-D output such as [1,100,92] needs SqueezeImage (or F_VN_ReshapeImage) before
+// 2-D functions such as F_VN_SoftMax or F_VN_GetImageWidth.
+// nInputChannels (0 = no check) refuses an input with another channel count before the call, since
+// OpenCV throws on it; an exception thrown anyway is caught by VisionNode and raised as an alarm.
+FUNCTION_BLOCK Node_ExecuteNeuralNetwork EXTENDS VisionNode
+VAR
+	ipNeuralNetwork : _ITcVnNeuralNetwork;
+	ipSrcImage : _ITcVnImage;
+	hrPrev : _HRESULT(S_OK);
+	outputNames : _STRING(''); // parameter
+	nInputChannels : _UDINT(0); // parameter: the channels the model wants, 0 for no check
+	ipDestImages : _ITcVnContainer;
+	ipDestImage : _ITcVnImage;
+	executionTimeMs : _REAL(0.0);
+	hresult : _HRESULT(S_OK);
+	_outputNameList : ITcVnContainer; // built from outputNames for the call
+	_cpuCounter : GETCPUCOUNTER;
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[]]></ST>
+    </Implementation>
+    <Method Name="Clone" Id="{d966e0b0-9da8-4e35-aacf-059bb035684a}">
+      <Declaration><![CDATA[METHOD PUBLIC Clone : I_Node
+VAR
+	pNode : POINTER TO Node_ExecuteNeuralNetwork;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[pNode := __NEW(Node_ExecuteNeuralNetwork);
+Clone := pNode^;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="FB_init" Id="{7d23a5fc-a7b6-43a8-a28b-f07f3439a276}">
+      <Declaration><![CDATA[METHOD FB_init : BOOL
+VAR_INPUT
+	bInitRetains : BOOL; // if TRUE, the retain variables are initialized (warm start / cold start)
+	bInCopyCode : BOOL;  // if TRUE, the instance afterwards gets moved into the copy code (online change)
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[AddInput('ipNeuralNetwork', ipNeuralNetwork);
+AddInput('ipSrcImage', ipSrcImage);
+AddInput('hrPrev', hrPrev);
+AddParameter('outputNames', outputNames);
+AddParameter('nInputChannels', nInputChannels);
+AddOutput('ipDestImages', ipDestImages);
+AddOutput('ipDestImage', ipDestImage);
+AddOutput('executionTimeMs', executionTimeMs);
+AddOutput('hresult', hresult);]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="FB_exit" Id="{924e2c43-7de0-4741-87cb-eaa67883c5fb}">
+      <Declaration><![CDATA[METHOD FB_exit : BOOL
+VAR_INPUT
+	bInCopyCode : BOOL; // if TRUE, the exit method is called for exiting an instance that is copied afterwards (online change).
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[IF bInCopyCode THEN
+	RETURN;
+END_IF
+ReleaseOutputNameList(); // the output wrappers release their own references]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="PreExecutionCheck" Id="{2eb599e3-562c-44d8-a7ae-4d3cac26bc48}">
+      <Declaration><![CDATA[METHOD PUBLIC PreExecutionCheck
+VAR_INPUT
+	Check : I_PreExecutionChecks;
+END_VAR
+VAR
+	channels : UDINT;
+	channelsMatch : BOOL;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[// Tc3_Vision returns INVALIDPARM (0x9811070B) for a null model and for a null image alike; say which.
+Check.IsTrue(ipNeuralNetwork.IsValid, 'No model loaded');
+Check.IsTrue(ipSrcImage.IsValid, 'ipSrcImage must contain an image');
+// a wrong channel count makes OpenCV throw inside the call
+IF nInputChannels.Value > 0 THEN
+	channels := TensorChannelCount(Image := ipSrcImage.Value, Wanted := nInputChannels.Value, Matches => channelsMatch);
+	Check.IsTrue(channelsMatch, CONCAT(CONCAT(CONCAT(CONCAT('The model wants ', UDINT_TO_STRING(nInputChannels.Value)), ' channels; ipSrcImage has '), UDINT_TO_STRING(channels)), ' (use MatchChannels)'));
+END_IF]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="OnExecute" Id="{f08cc6d2-57af-4266-af5f-412d09069c4d}">
+      <Declaration><![CDATA[METHOD PROTECTED OnExecute
+VAR
+	startTicks : ULINT;
+	endTicks : ULINT;
+	hr : HRESULT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[ClearOutputs();
+executionTimeMs.Value := 0;
+// a list left by a call that threw (VisionNode caught it) is released here
+ReleaseOutputNameList();
+hresult.Value := BuildOutputNames(hrPrev.Value);
+startTicks := Ticks();
+hresult.Value := F_VN_ExecuteNeuralNetwork_MO(
+	ipNeuralNetwork := ipNeuralNetwork.Value,
+	ipSrcImage := ipSrcImage.Value,
+	ipDestImages := ipDestImages.Value,
+	ipOutputNames := _outputNameList,
+	hrPrev := hresult.Value);
+endTicks := Ticks();
+ReleaseOutputNameList();
+IF endTicks > startTicks THEN
+	executionTimeMs.Value := ULINT_TO_REAL(endTicks - startTicks) / 10000.0; // 100 ns ticks
+END_IF
+IF SUCCEEDED(hresult.Value) AND ipDestImages.Value <> 0 THEN
+	// the first output on its own, for single-output models; its own reference
+	hr := F_VN_GetAt_ITcVnImage(ipContainer := ipDestImages.Value, ipElement := ipDestImage.Value, nIndex := 0, hrPrev := S_OK);
+END_IF]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="BuildOutputNames" Id="{ddf86a4a-332f-43e0-8ae1-5c2dd4b44287}">
+      <Declaration><![CDATA[METHOD PUBLIC BuildOutputNames : HRESULT
+VAR_INPUT
+	HrPrev : HRESULT;
+END_VAR
+VAR
+	rest : T_MAXSTRING;
+	name : T_MAXSTRING;
+	split : INT;
+	comma : INT;
+	nameContainer : ITcVnContainer;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[// 'logits;pred_boxes' -> a ContainerType_Vector_String_SINT in _outputNameList; empty leaves 0
+// (every unconnected output). Public so libTest can check the parsing without a model.
+BuildOutputNames := HrPrev;
+ReleaseOutputNameList();
+IF outputNames.Value = '' OR FAILED(HrPrev) THEN
+	RETURN;
+END_IF
+BuildOutputNames := F_VN_CreateContainer(
+	ipContainer := _outputNameList,
+	nTypeGuid := ContainerType_Vector_String_SINT,
+	nElementNum := 0,
+	hrPrev := HrPrev);
+rest := outputNames.Value;
+WHILE rest <> '' AND SUCCEEDED(BuildOutputNames) DO
+	// ';' or ',' separates names; spaces around a name are dropped
+	split := FIND(rest, ';');
+	comma := FIND(rest, ',');
+	IF comma > 0 AND (split = 0 OR comma < split) THEN
+		split := comma;
+	END_IF
+	IF split = 0 THEN
+		name := rest;
+		rest := '';
+	ELSE
+		name := LEFT(rest, split - 1);
+		rest := DELETE(rest, split, 1);
+	END_IF
+	WHILE LEFT(name, 1) = ' ' DO
+		name := DELETE(name, 1, 1);
+	END_WHILE
+	WHILE RIGHT(name, 1) = ' ' DO
+		name := LEFT(name, LEN(name) - 1);
+	END_WHILE
+	IF name <> '' THEN
+		BuildOutputNames := F_VN_CreateContainerFromArray(
+			pData := ADR(name),
+			ipContainer := nameContainer,
+			nTypeGuid := ContainerType_String_SINT,
+			nElementNum := INT_TO_ULINT(LEN(name)),
+			hrPrev := BuildOutputNames);
+		BuildOutputNames := F_VN_AppendToContainer_ITcVnContainer(
+			ipElement := nameContainer,
+			ipContainer := _outputNameList,
+			hrPrev := BuildOutputNames);
+		IF nameContainer <> 0 THEN
+			nameContainer.TcRelease();
+			nameContainer := 0;
+		END_IF
+	END_IF
+END_WHILE]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="ClearOutputs" Id="{66ea3e9d-ab62-438f-82a6-4c1391f8149b}">
+      <Declaration><![CDATA[METHOD PRIVATE ClearOutputs
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[IF ipDestImages.Value <> 0 THEN
+	ipDestImages.Value.TcRelease();
+	ipDestImages.Value := 0;
+END_IF
+IF ipDestImage.Value <> 0 THEN
+	ipDestImage.Value.TcRelease();
+	ipDestImage.Value := 0;
+END_IF]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="ReleaseOutputNameList" Id="{cf7923d4-c1ef-4936-b458-4aec9f565e36}">
+      <Declaration><![CDATA[METHOD PRIVATE ReleaseOutputNameList
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[IF _outputNameList <> 0 THEN
+	_outputNameList.TcRelease();
+	_outputNameList := 0;
+END_IF]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="Ticks" Id="{41ad2059-e397-42e4-af06-a55533e1bd94}">
+      <Declaration><![CDATA[METHOD PRIVATE Ticks : ULINT
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[// CPU counter in 100 ns ticks, as mobject-graph's AsyncTimer: DC time misbehaves on usermode runtimes
+_cpuCounter();
+Ticks := SHL(DWORD_TO_ULINT(_cpuCounter.cpuCntHiDW), 32) OR DWORD_TO_ULINT(_cpuCounter.cpuCntLoDW);]]></ST>
+      </Implementation>
+    </Method>
+    <Property Name="OutputNameList" Id="{a923b7c5-e9df-429b-8828-5b0398cdd0c4}">
+      <Declaration><![CDATA[PROPERTY PUBLIC OutputNameList : ITcVnContainer
+]]></Declaration>
+      <Get Name="Get" Id="{9cf399fa-55e5-43c6-82ee-12950af7507c}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[// the list BuildOutputNames made, for libTest; 0 when outputNames is empty
+OutputNameList := _outputNameList;]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
+  </POU>
+</TcPlcObject>
