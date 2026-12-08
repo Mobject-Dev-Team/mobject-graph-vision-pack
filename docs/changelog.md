@@ -1,5 +1,81 @@
 # Changelog
 
+## v0.17.8-beta — a failed precheck never reports S_OK
+
+- a node whose precheck fails now sets `hresult` to INVALIDPARM (16#9811070B, what Tc3_Vision returns for an invalid input) instead of leaving it at S_OK. Its precheck alarm stays red and the nodes fed by it are still skipped. The rule is now the same everywhere: a node that didn't succeed never reports S_OK.
+- libTest references 0.17.8.
+
+## v0.17.7-beta — a node passing a failure on counts as run
+
+- fixed: in 0.17.6 a node that passed a failed `hrPrev` on returned before `Node.Execute`, so its outcome stayed NOT_RUN. The graph then marked it skipped at the end of the pass and skipped every node fed by it, including a `Display/HRESULT` on its `hresult`, which read 0 (S_OK) after a failure. On the dev PLC, `F_VN_GetAt_ITcVnImage` and `F_VN_ConvertElementTypeExp` chained to a throwing `_MO` both came back skipped. The node now sets its outcome to RAN, so `hresult` (16#80004005 there) reaches whatever is chained to it. Its other outputs stay empty. A disabled node is still skipped as before.
+- 0.17.6 is confirmed on the dev PLC: only the `_MO` node goes red, and libTest passes 217/217.
+- libTest references 0.17.7.
+
+## v0.17.6-beta — a failure passed through hrPrev raises nothing downstream
+
+- `VisionNode` checks `hrPrev` first. When an earlier node has already failed, it skips the precheck and the call, copies `hrPrev` into `hresult` and raises nothing, which is what Tc3_Vision does with a failed `hrPrev`. Before, a chained node's precheck could still go red about the inputs the failed node never produced: on the dev PLC, `F_VN_GetAt_ITcVnImage` said "ipContainer must be a valid container" after a throwing `F_VN_ExecuteNeuralNetwork_MO`. Now only the node that failed is red, whatever follows it. `PreExecutionCheckExtension.ClearAlarm` clears a precheck alarm left from an earlier run.
+- 0.17.5 is confirmed on the dev PLC: after a caught exception, `hresult` reads 16#80004005, and a chained node passes it on quietly.
+- libTest references 0.17.6.
+
+## v0.17.5-beta — a caught exception fails the node's hresult
+
+- fixed: after `VisionNode` caught an exception from its call (0.17.4), the node's `hresult` output still held its old value (S_OK), so a node chained through `hrPrev` ran as if nothing had failed. `hresult` is now set to E_FAIL (16#80004005), and the nodes after it pass the failure on quietly, as for any failed call. Only `NodeExceptionAlarm` is raised, not `FunctionFailedAlarm` as well.
+- 0.17.4's catch is now confirmed on the dev PLC: a 1-channel image into Depth Anything throws 16#E8A10001 inside OpenCV, and with `nInputChannels` 0 both the async node and the synchronous `_MO` node report it as an alarm. The runtime stays in Run, and the next run works. libTest 217/217 with the divide-by-zero case.
+- libTest references 0.17.5.
+
+## v0.17.4-beta — a model can no longer stop the runtime; MatchChannels
+
+- fixed: a neural network input with the wrong channel count (a 1-channel image into Depth Anything) made OpenCV throw a C++ exception inside `F_VN_ExecuteNeuralNetwork_MO`. It didn't return an HRESULT, and the uncaught exception in NnTask stopped the whole PLC runtime (dev PLC, 2026-12-04). Now:
+  - `NeuralNetworkWorker` runs the inference inside `__TRY`/`__CATCH`. A caught exception fails that job with "The model threw exception 16#... on this input", and the worker takes the next job.
+  - `VisionNode` (every vision node, including the synchronous `F_VN_ExecuteNeuralNetwork`, `_SO` and `_MO`) runs its call inside `__TRY`/`__CATCH` too, and raises the new `NodeExceptionAlarm` with the code.
+  - Whether `__CATCH` catches a Tc3_Vision library exception (0xE8A10001) is to be confirmed on the dev PLC.
+- new parameter `nInputChannels` (default 0 = no check) on `ExecuteNeuralNetwork_Async`, `F_VN_ExecuteNeuralNetwork`, `_SO` and `_MO`. When set, the node refuses an input with another channel count before it runs: "The model wants 3 channels; ipSrcImage has 1 (use MatchChannels)". For a plain image that's its pixel format's channels; for a 4-D tensor, NCHW's dimension 1 or NHWC's last dimension may match (new function `TensorChannelCount`). 5.11 can't read a model's input shape, so the value comes from the user or the model card.
+- new node `Vision/Image Color and Contrast Processing/MatchChannels`: `nChannels` 1 or 3, and `eOrder` (the new enum `E_ChannelOrder`, RGB or BGR) for a 3-channel result.
+  - mono becomes 3 channels.
+  - colour becomes grey.
+  - RGBA drops alpha.
+  - colour sources are taken as RGB; an image that already fits is copied, and reordered for BGR.
+- `DecodeDetections`: DETR now runs class-aware NMS on its detections when `fOverlapThreshold` < 1 (1.0 turns it off), so its overlapping duplicates are merged. The NMS step is shared with YOLO_V8.
+- `DrawDetections`: label text is black or white, whichever reads on the box colour (BT.601 brightness). Before, it was always black, which was hard to read on dark palette colours.
+- libTest references 0.17.4 and adds `TestAnExceptionInTheRunFailsTheJobAndTheWorkerCarriesOn` (the fake executor divides by zero) and `TestMatchChannelsWithoutImageFailsItsCheck`.
+
+## v0.17.3-beta — DrawDetections labels at the top edge
+
+- `DrawDetections`: a box touching the top of the image had its label drawn above y=0, mostly clipped. The label now goes inside the box when there's no room above, judged from `fFontScale`.
+- libTest references 0.17.3.
+
+## v0.17.2-beta — detection decoding, failed calls raise an alarm
+
+- fixed: a vision node whose own call failed showed no alarm. Its `hresult` output carried the code, but the node looked successful and downstream nodes only said their input image was missing.
+  - `VisionNode` now binds a probe to each node's `hresult` output on its first run and raises mobject-graph's `FunctionFailedAlarm` when the result is FAILED, for example "F_VN_ReduceArg, Msg : INVALIDPARM, Code : 16#70B". This applies to every node with an `hresult` output.
+  - A failure that arrived through `hrPrev` doesn't raise it again: the node it came from already has. To read `hrPrev`, `VisionNode` uses `InputDataCapture`, a link source that captures the input port's data and declines to bind, so the port isn't changed.
+- fixed: `F_VN_ReduceArg`'s `eReduceType` defaulted to 0 (SUM), which `F_VN_ReduceArg` refuses with INVALIDPARM. It's now the `ETcVnReduceType` enum, defaulting to `TCVN_RT_REDUCE_MAX`, and the pre-execution check accepts only MAX or MIN. A graph saved with a number for it should be set again.
+- new node `Vision/Neural Network/DecodeDetections`: turns a detector's raw output into detections.
+  - outputs:
+    - `ipRectangles`: `ContainerType_Vector_TcVnRectangle_DINT`, in source-image pixels.
+    - `ipScores`: `Vector_REAL`.
+    - `ipClassIds`: `Vector_DINT`.
+    - `nCount` and `hresult`.
+  - `eFormat` (new enum `E_DetectionFormat`, registered as a datatype):
+    - `YOLO_V8`: `[1,4+nc,N]` (or transposed) for YOLOv8/YOLO11. Best class per anchor, a score threshold, then class-aware NMS (`F_VN_NonMaxSuppressionExp`).
+    - `YOLO_END2END`: `[1,N,6]` for YOLOv10/YOLO26. A threshold only.
+    - `DETR`: logits `[1,N,nc+1]` plus `ipBoxes` `[1,N,4]`, normalised. Per-query softmax, then the best real class.
+  - other parameters:
+    - `fScoreThreshold` (0.25) and `fOverlapThreshold` (0.45).
+    - `nInputWidth`/`nInputHeight` (640): the model's input size.
+    - `nSourceWidth`/`nSourceHeight` (0 = stay in input pixels) with `bLetterbox` (TRUE undoes a centred letterbox, FALSE a stretch). Boxes are clipped to the source image.
+  - a tensor in the wrong layout gives INCOMPATIBLE (16#9811070E).
+  - a box clipped away to nothing (wholly outside the source image) is dropped.
+- new node `Vision/Neural Network/DrawDetections`: draws a whole container of detections on a copy of `ipSrcImage`, so no loop is needed.
+  - inputs: `ipRectangles`, plus optional `ipScores` and `ipClassIds`.
+  - parameters:
+    - `aColor` (green), `nThickness` (2) and `fFontScale` (0.5).
+    - `bShowLabels`: labels each box "name 0.87" (or "#2 0.87") with `F_VN_PutLabelExp`.
+    - `sLabels`: class names separated by commas or newlines, up to 255 characters.
+    - `bColorByClass`: a fixed 7-colour palette instead of `aColor`.
+- `ExecuteNeuralNetwork_Async`: `outputNames` now takes `,` as well as `;` between names, and drops spaces around each name. `"logits,pred_boxes"` used to be looked up as one name and failed with INVALIDPARM.
+- libTest references 0.17.2 and adds `TestDecodeDetectionsWithoutOutputFailsItsCheck` and `TestDrawDetectionsWithoutImageFailsItsCheck`.
+
 ## v0.17.1-beta — no watchdog on the async inference
 
 - removed `maxExecutionMs` from `ExecuteNeuralNetwork_Async`, `MaxExecutionMs` from `NeuralNetworkWorker.TrySubmit`, and the worker's `LastFunctionsMonitored`. On the dev PLC (YOLOS-tiny), `F_VN_ExecuteNeuralNetwork_MO` ignored the Vision watchdog: a 500 ms limit let a 1234 ms run finish, so the parameter promised a bound it could not keep. `timeoutMs` is the bound. On a timeout the node gives up and the inference runs to the end in the model task, which then drops its result.

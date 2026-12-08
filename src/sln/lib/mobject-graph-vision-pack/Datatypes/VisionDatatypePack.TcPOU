@@ -155,6 +155,8 @@ VAR
     _gEV_CAMERA_STATE : _GEV_CAMERA_STATE(GEV_CAMERA_STATE.GEV_CAMERA_IDLE);
     _eTcVnDataLayout : _ETcVnDataLayout(ETcVnDataLayout.TCVN_DL_DEFAULT);
     _eTcVnReduceType : _ETcVnReduceType(ETcVnReduceType.TCVN_RT_REDUCE_SUM);
+    _e_DetectionFormat : _E_DetectionFormat(E_DetectionFormat.YOLO_V8); // DecodeDetections, not Tc3_Vision
+    _e_ChannelOrder : _E_ChannelOrder(E_ChannelOrder.RGB); // MatchChannels, not Tc3_Vision
     _eTcVnCircularityCalculationMethod : _ETcVnCircularityCalculationMethod(ETcVnCircularityCalculationMethod.TCVN_CCM_DEFAULT);
     _eTcVnDataMatrixOptions : _ETcVnDataMatrixOptions(ETcVnDataMatrixOptions.TCVN_DMO_DEFAULT);
     _eTcVnLayerNameType : _ETcVnLayerNameType(ETcVnLayerNameType.TCVN_LNT_ALL);
@@ -370,6 +372,8 @@ Datatypes.RegisterDatatype(_eTcWatchdogAccumulationType);
 Datatypes.RegisterDatatype(_gEV_CAMERA_STATE);
 Datatypes.RegisterDatatype(_eTcVnDataLayout);
 Datatypes.RegisterDatatype(_eTcVnReduceType);
+Datatypes.RegisterDatatype(_e_DetectionFormat);
+Datatypes.RegisterDatatype(_e_ChannelOrder);
 Datatypes.RegisterDatatype(_eTcVnCircularityCalculationMethod);
 Datatypes.RegisterDatatype(_eTcVnDataMatrixOptions);
 Datatypes.RegisterDatatype(_eTcVnLayerNameType);

@@ -1,0 +1,279 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.18">
+  <POU Name="Node_DrawDetections" Id="{cd514ab6-a4b4-49f8-863b-208594be1c47}" SpecialFunc="None">
+    <Declaration><![CDATA[{attribute 'linkalways'}
+{attribute 'no_explicit_call' := 'This FB is a CLASS and must be accessed using methods or properties'}
+{attribute 'enable_dynamic_creation'}
+// Draws a whole container of detections on a copy of ipSrcImage: one rectangle per element of
+// ipRectangles and, with bShowLabels, a label above it: "name 0.87" when sLabels names the classes
+// (comma- or newline-separated, in class-id order), otherwise "#2 0.87". ipScores and ipClassIds
+// are optional (from DecodeDetections they line up with ipRectangles). bColorByClass picks a colour
+// per class id from a fixed palette instead of aColor. sLabels holds up to 255 characters.
+FUNCTION_BLOCK Node_DrawDetections EXTENDS VisionNode
+VAR
+	ipSrcImage : _ITcVnImage;
+	ipRectangles : _ITcVnContainer; // ContainerType_Vector_TcVnRectangle_DINT
+	ipScores : _ITcVnContainer; // optional, ContainerType_Vector_REAL
+	ipClassIds : _ITcVnContainer; // optional, ContainerType_Vector_DINT
+	hrPrev : _HRESULT(S_OK);
+	aColor : _TcVnVector4_LREAL;
+	nThickness : _DINT(2);
+	bShowLabels : _BOOL(TRUE);
+	sLabels : _STRING('');
+	fFontScale : _LREAL(0.5);
+	bColorByClass : _BOOL(FALSE);
+	ipDestImage : _ITcVnImage;
+	hresult : _HRESULT(S_OK);
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[]]></ST>
+    </Implementation>
+    <Method Name="Clone" Id="{78167479-aee4-4b3f-af63-3a4d492928ba}">
+      <Declaration><![CDATA[METHOD PUBLIC Clone : I_Node
+VAR
+	pNode : POINTER TO Node_DrawDetections;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[pNode := __NEW(Node_DrawDetections);
+Clone := pNode^;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="FB_init" Id="{275103b5-8872-4999-9e8a-8406b44837cf}">
+      <Declaration><![CDATA[METHOD FB_init : BOOL
+VAR_INPUT
+	bInitRetains : BOOL; // if TRUE, the retain variables are initialized (warm start / cold start)
+	bInCopyCode : BOOL;  // if TRUE, the instance afterwards gets moved into the copy code (online change)
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[aColor.Value := GVL_COLOURS.RGBA_GREEN;
+AddInput('ipSrcImage', ipSrcImage);
+AddInput('ipRectangles', ipRectangles);
+AddInput('ipScores', ipScores);
+AddInput('ipClassIds', ipClassIds);
+AddInput('hrPrev', hrPrev);
+AddParameter('aColor', aColor);
+AddParameter('nThickness', nThickness);
+AddParameter('bShowLabels', bShowLabels);
+AddParameter('sLabels', sLabels);
+AddParameter('fFontScale', fFontScale);
+AddParameter('bColorByClass', bColorByClass);
+AddOutput('ipDestImage', ipDestImage);
+AddOutput('hresult', hresult);]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="OnExecute" Id="{554a69f1-c217-458c-aa7f-9a4ce0791b93}">
+      <Declaration><![CDATA[METHOD PROTECTED OnExecute
+VAR
+	hr : HRESULT;
+	count : ULINT;
+	scoreCount : ULINT;
+	classCount : ULINT;
+	hasScores : BOOL;
+	hasClasses : BOOL;
+	k : ULINT;
+	rectangle : TcVnRectangle_DINT;
+	score : REAL;
+	classId : DINT;
+	colour : TcVnVector4_LREAL;
+	label : T_MAXSTRING; // F_VN_PutLabelExp takes sText as VAR_IN_OUT
+	fontColour : TcVnVector4_LREAL; // and aFontColor too
+	textHeight : DINT;
+	labelY : DINT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[hr := F_VN_CopyImage(ipSrcImage := ipSrcImage.Value, ipDestImage := ipDestImage.Value, hrPrev := hrPrev.Value);
+IF SUCCEEDED(hr) THEN
+	ipRectangles.Value.GetElementNum(count);
+END_IF
+IF ipScores.IsValid THEN
+	ipScores.Value.GetElementNum(scoreCount);
+END_IF
+IF ipClassIds.IsValid THEN
+	ipClassIds.Value.GetElementNum(classCount);
+END_IF
+hasScores := scoreCount >= count AND scoreCount > 0;
+hasClasses := classCount >= count AND classCount > 0;
+IF count > 0 THEN
+	FOR k := 0 TO count - 1 DO
+		IF FAILED(hr) THEN
+			EXIT;
+		END_IF
+		hr := F_VN_GetAt_TcVnRectangle_DINT(ipContainer := ipRectangles.Value, stElement := rectangle, nIndex := k, hrPrev := hr);
+		classId := -1;
+		IF hasClasses THEN
+			hr := F_VN_GetAt_DINT(ipContainer := ipClassIds.Value, nElement := classId, nIndex := k, hrPrev := hr);
+		END_IF
+		IF hasScores THEN
+			hr := F_VN_GetAt_REAL(ipContainer := ipScores.Value, fElement := score, nIndex := k, hrPrev := hr);
+		END_IF
+		colour := aColor.Value;
+		IF bColorByClass.Value AND classId >= 0 THEN
+			colour := ClassColour(classId);
+		END_IF
+		hr := F_VN_DrawRectangle_TcVnRectangle_DINT(
+			stRectangle := rectangle,
+			ipDestImage := ipDestImage.Value,
+			aColor := colour,
+			nThickness := nThickness.Value,
+			hrPrev := hr);
+		IF bShowLabels.Value AND (hasScores OR hasClasses) THEN
+			fontColour := TextColour(colour);
+			label := LabelText(ClassId := classId, Score := score, HasScore := hasScores);
+			// above the box, or inside it when there is no room above (a box at the top edge)
+			textHeight := LREAL_TO_DINT(30 * fFontScale.Value) + 6;
+			labelY := rectangle.nY - 4;
+			IF labelY < textHeight THEN
+				labelY := rectangle.nY + textHeight;
+			END_IF
+			hr := F_VN_PutLabelExp(
+				sText := label,
+				ipDestImage := ipDestImage.Value,
+				nX := DINT_TO_UDINT(MAX(rectangle.nX, 0)),
+				nY := DINT_TO_UDINT(MAX(labelY, 0)),
+				fFontScale := fFontScale.Value,
+				nThickness := 1,
+				eFontType := ETcVnFontType.TCVN_FT_HERSHEY_SIMPLEX,
+				aFontColor := fontColour, // black or white, whichever reads on the box colour
+				aBackgroundColor := colour,
+				eLineType := ETcVnLineType.TCVN_LT_8_CONNECTED,
+				hrPrev := hr);
+		END_IF
+	END_FOR
+END_IF
+hresult.Value := hr;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="PreExecutionCheck" Id="{f81defb2-478b-45a4-a8a6-b3f9a1c04a9e}">
+      <Declaration><![CDATA[METHOD PUBLIC PreExecutionCheck
+VAR_INPUT
+	Check : I_PreExecutionChecks;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[Check.IsTrue(ipSrcImage.IsValid, 'ipSrcImage must contain an image');
+Check.IsTrue(ipRectangles.IsValid, 'ipRectangles must contain the rectangles to draw');
+Check.IsTrue(NOT ipRectangles.IsValid OR_ELSE ipRectangles.IsType(ContainerType_Vector_TcVnRectangle_DINT), 'ipRectangles must be a container of TcVnRectangle_DINT');
+Check.IsTrue(NOT ipScores.IsValid OR_ELSE ipScores.IsType(ContainerType_Vector_REAL), 'ipScores must be a container of REAL');
+Check.IsTrue(NOT ipClassIds.IsValid OR_ELSE ipClassIds.IsType(ContainerType_Vector_DINT), 'ipClassIds must be a container of DINT');
+Check.IsTrue(nThickness.Value > 0, 'nThickness must be at least 1');]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="LabelText" Id="{eed4b402-8a48-4fab-b93b-c17e07abe86f}">
+      <Declaration><![CDATA[METHOD PRIVATE LabelText : T_MAXSTRING
+VAR_INPUT
+	ClassId : DINT; // -1 for none
+	Score : REAL;
+	HasScore : BOOL;
+END_VAR
+VAR
+	hundredths : DINT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[IF ClassId >= 0 THEN
+	LabelText := ClassName(ClassId);
+	IF LabelText = '' THEN
+		LabelText := CONCAT('#', DINT_TO_STRING(ClassId));
+	END_IF
+END_IF
+IF HasScore THEN
+	// two decimals: 0.87
+	hundredths := LIMIT(0, REAL_TO_DINT(Score * 100), 100);
+	IF LabelText <> '' THEN
+		LabelText := CONCAT(LabelText, ' ');
+	END_IF
+	LabelText := CONCAT(LabelText, DINT_TO_STRING(hundredths / 100));
+	LabelText := CONCAT(LabelText, '.');
+	IF hundredths MOD 100 < 10 THEN
+		LabelText := CONCAT(LabelText, '0');
+	END_IF
+	LabelText := CONCAT(LabelText, DINT_TO_STRING(hundredths MOD 100));
+END_IF]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="ClassName" Id="{06caca9d-628c-404e-9371-e43d05b0c911}">
+      <Declaration><![CDATA[METHOD PRIVATE ClassName : T_MAXSTRING
+VAR_INPUT
+	ClassId : DINT;
+END_VAR
+VAR
+	rest : T_MAXSTRING;
+	index : DINT;
+	comma : INT;
+	newline : INT;
+	split : INT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[// the ClassId-th entry of sLabels, split on commas or newlines; '' when there is none
+rest := sLabels.Value;
+WHILE rest <> '' DO
+	comma := FIND(rest, ',');
+	newline := FIND(rest, '$N');
+	IF comma = 0 OR (newline > 0 AND newline < comma) THEN
+		split := newline;
+	ELSE
+		split := comma;
+	END_IF
+	IF split = 0 THEN
+		ClassName := rest;
+		rest := '';
+	ELSE
+		ClassName := LEFT(rest, split - 1);
+		rest := DELETE(rest, split, 1);
+	END_IF
+	// leading spaces and a carriage return before the newline
+	WHILE LEFT(ClassName, 1) = ' ' DO
+		ClassName := DELETE(ClassName, 1, 1);
+	END_WHILE
+	IF RIGHT(ClassName, 1) = '$R' THEN
+		ClassName := LEFT(ClassName, LEN(ClassName) - 1);
+	END_IF
+	IF index = ClassId THEN
+		RETURN;
+	END_IF
+	index := index + 1;
+END_WHILE
+ClassName := '';]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="ClassColour" Id="{f3b8d0b3-d054-40d9-bfb8-49e89c815b30}">
+      <Declaration><![CDATA[METHOD PRIVATE ClassColour : TcVnVector4_LREAL
+VAR_INPUT
+	ClassId : DINT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[CASE ClassId MOD 7 OF
+	0: ClassColour := GVL_COLOURS.RGBA_GREEN;
+	1: ClassColour := GVL_COLOURS.RGBA_RED;
+	2: ClassColour := GVL_COLOURS.RGBA_CYAN;
+	3: ClassColour := GVL_COLOURS.RGBA_YELLOW;
+	4: ClassColour := GVL_COLOURS.RGBA_MAGENTA;
+	5: ClassColour := GVL_COLOURS.RGBA_BLUE;
+ELSE
+	ClassColour := GVL_COLOURS.RGBA_WHITE;
+END_CASE]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TextColour" Id="{8be51a4b-2c7d-42f9-9931-d03a360498b3}">
+      <Declaration><![CDATA[METHOD PRIVATE TextColour : TcVnVector4_LREAL
+VAR_INPUT
+	Background : TcVnVector4_LREAL;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[// perceived brightness (ITU-R BT.601 weights): black text on light colours, white on dark
+IF 0.299 * Background[0] + 0.587 * Background[1] + 0.114 * Background[2] >= 128 THEN
+	TextColour := GVL_COLOURS.RGBA_BLACK;
+ELSE
+	TextColour := GVL_COLOURS.RGBA_WHITE;
+END_IF]]></ST>
+      </Implementation>
+    </Method>
+  </POU>
+</TcPlcObject>

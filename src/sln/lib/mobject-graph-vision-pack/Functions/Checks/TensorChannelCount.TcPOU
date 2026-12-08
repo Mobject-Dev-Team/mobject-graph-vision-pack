@@ -1,0 +1,37 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.18">
+  <POU Name="TensorChannelCount" Id="{86fea17a-4971-47bd-ba2c-7ec07bbb13c1}" SpecialFunc="None">
+    <Declaration><![CDATA[// The channel count of an image or neural network input tensor, for a check before inference.
+// A plain image (up to 3 dimensions): its pixel format's channels. A 4-D tensor: Matches is TRUE
+// when either NCHW's dimension 1 or NHWC's last dimension equals Wanted, and the result is the
+// NCHW channel dimension. 0 when the image can't be read.
+FUNCTION TensorChannelCount : UDINT
+VAR_INPUT
+	Image : ITcVnImage;
+	Wanted : UDINT; // the model's channel count; 0 for no check (Matches is then TRUE)
+END_VAR
+VAR_OUTPUT
+	Matches : BOOL;
+END_VAR
+VAR
+	shape : TcVnArray33_UDINT;
+	pixelFormat : TcVnPixelFormat;
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[IF Image = 0 THEN
+	Matches := Wanted = 0;
+	RETURN;
+END_IF
+IF SUCCEEDED(F_VN_GetLayoutInfo(ipImage := Image, aLayoutInfo := shape, hrPrev := S_OK)) AND_THEN shape[0] >= 4 AND_THEN shape[0] <= 32 THEN
+	TensorChannelCount := shape[2];
+	Matches := Wanted = 0 OR shape[2] = Wanted OR shape[shape[0]] = Wanted;
+	RETURN;
+END_IF
+IF SUCCEEDED(F_VN_GetPixelFormat(ipImage := Image, stPixelFormat := pixelFormat, hrPrev := S_OK)) THEN
+	TensorChannelCount := BYTE_TO_UDINT(pixelFormat.nChannels);
+END_IF
+Matches := Wanted = 0 OR TensorChannelCount = Wanted;]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

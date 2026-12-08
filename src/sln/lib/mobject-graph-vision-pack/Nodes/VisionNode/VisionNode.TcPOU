@@ -5,6 +5,16 @@
 VAR
 	preExecutionCheckExtension : PreExecutionCheckExtension('precheck', THIS^);
 	watchdogCheckExtension : WatchdogCheckExtension('watchdog', THIS^);
+	// a failed call raises an alarm: the node's own 'hresult' output, read through a probe bound to it
+	functionFailedAlarm : FunctionFailedAlarm(THIS^);
+	nodeExceptionAlarm : NodeExceptionAlarm(THIS^); // the call threw instead of returning an HRESULT
+	hresultProbe : _HRESULT(S_OK);
+	hresultProbeTried : BOOL;
+	hresultProbeBound : BOOL;
+	// and its 'hrPrev' input, so a failure passed on from upstream doesn't raise here as well
+	hrPrevCapture : InputDataCapture;
+	hrPrevData : I_Datatype;
+	hrPrevProbe : _HRESULT(S_OK);
 END_VAR
 ]]></Declaration>
     <Implementation>
@@ -13,15 +23,58 @@ END_VAR
     <Method Name="Execute" Id="{8505f98d-9e97-07b5-148b-0e469a2003d1}">
       <Declaration><![CDATA[METHOD PUBLIC Execute
 VAR
+	exception : __SYSTEM.ExceptionCode;
+	threw : BOOL;
 END_VAR]]></Declaration>
       <Implementation>
-        <ST><![CDATA[IF NOT preExecutionCheckExtension.Check() THEN
+        <ST><![CDATA[functionFailedAlarm.Clear();
+nodeExceptionAlarm.Clear();
+// An earlier node already failed (hrPrev FAILED): pass its code on without checking or calling, as
+// Tc3_Vision itself would. Otherwise this node's precheck complains about the inputs the failed node
+// never produced, and two nodes go red instead of the one that failed.
+// The node still counts as having run: its 'hresult' carries the failure, and the nodes chained to
+// it (a Display/HRESULT, the next hrPrev) must run to see it. Left NOT_RUN, the graph would mark it
+// skipped at the end of the pass and skip everything downstream with it. A disabled node takes the
+// normal path, where Node.Execute marks it skipped.
+VisionNodeBindProbes();
+IF NOT Disabled AND_THEN hrPrevData <> 0 AND_THEN hrPrevProbe.TryMakeReferenceTo(hrPrevData) AND_THEN FAILED(hrPrevProbe.Value) THEN
+	preExecutionCheckExtension.ClearAlarm();
+	IF hresultProbeBound THEN
+		hresultProbe.Value := hrPrevProbe.Value;
+	END_IF
+	SetOutcome(E_NodeOutcome.RAN);
+	RETURN;
+END_IF
+IF NOT preExecutionCheckExtension.Check() THEN
+	// the precheck alarm says why, and the node stays skipped with everything fed by it; but a node
+	// that didn't succeed never leaves 'hresult' at S_OK. INVALIDPARM is what Tc3_Vision itself
+	// returns for an invalid input, so a display on it reads as the cause.
+	IF hresultProbeBound THEN
+		hresultProbe.Value := DWORD_TO_DINT(16#9811070B); // INVALIDPARM
+	END_IF
 	RETURN;
 END_IF
 
 watchdogCheckExtension.Start();
-SUPER^.Execute();
-watchdogCheckExtension.Stop();]]></ST>
+// A Tc3_Vision call can throw rather than return an HRESULT (e.g. OpenCV refusing a neural network
+// input with the wrong channel count), and an uncaught exception stops the whole PLC runtime.
+__TRY
+	SUPER^.Execute();
+__CATCH(exception)
+	threw := TRUE;
+	nodeExceptionAlarm.Raise(CONCAT(CONCAT('The call threw exception 16#', DWORD_TO_HEXSTR(TO_DWORD(exception), 8, FALSE)), ' instead of returning an error: check the input image (channels, shape, type)'));
+__ENDTRY
+watchdogCheckExtension.Stop();
+IF threw THEN
+	// the call never returned, so 'hresult' still holds whatever it had: mark it failed, so nodes
+	// chained through hrPrev pass the failure on instead of running as if nothing happened
+	VisionNodeBindProbes();
+	IF hresultProbeBound THEN
+		hresultProbe.Value := DWORD_TO_DINT(16#80004005); // E_FAIL
+	END_IF
+	RETURN;
+END_IF
+VisionNodeRaiseIfCallFailed();]]></ST>
       </Implementation>
     </Method>
     <Method Name="PreExecutionCheck" Id="{1cc0fb1a-9fc7-05d0-0dda-466734a3a96c}">
@@ -32,6 +85,61 @@ END_VAR
 ]]></Declaration>
       <Implementation>
         <ST><![CDATA[]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="VisionNodeRaiseIfCallFailed" Id="{407d7ff6-4c4b-4a37-96a1-269ceaa66834}">
+      <Declaration><![CDATA[// A long name: a PRIVATE method's name is taken for every FB extending this one.
+METHOD PRIVATE VisionNodeRaiseIfCallFailed
+VAR
+	slash : INT;
+	functionName : T_MAXSTRING;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[// Every F_VN_ node has an 'hresult' output. Bind a probe to it once (the port makes the probe a
+// reference to the node's own variable), then raise FunctionFailedAlarm when the call failed, so a
+// failed call shows as a red node with its code instead of an empty output. A node without an
+// 'hresult' output is left alone. A failure that arrived through 'hrPrev' is not raised again:
+// Tc3_Vision passes it on without running, and the node it came from has already raised it.
+VisionNodeBindProbes();
+IF NOT hresultProbeBound OR_ELSE SUCCEEDED(hresultProbe.Value) THEN
+	RETURN;
+END_IF
+// re-pointed every time, because a link may have changed what hrPrev refers to
+IF hrPrevData <> 0 AND_THEN hrPrevProbe.TryMakeReferenceTo(hrPrevData) AND_THEN FAILED(hrPrevProbe.Value) THEN
+	RETURN;
+END_IF
+// 'Vision/Neural Network/F_VN_ReduceArg' -> 'F_VN_ReduceArg'
+functionName := NodeType;
+slash := FIND(functionName, '/');
+WHILE slash > 0 DO
+	functionName := DELETE(functionName, slash, 1);
+	slash := FIND(functionName, '/');
+END_WHILE
+functionFailedAlarm.Raise(FunctionName := functionName, HResult := hresultProbe.Value);]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="VisionNodeBindProbes" Id="{ef1260d7-b89c-4fda-a6a5-b6f7c799a22d}">
+      <Declaration><![CDATA[// A long name: a PRIVATE method's name is taken for every FB extending this one.
+METHOD PRIVATE VisionNodeBindProbes
+VAR
+	port : I_OutputPort;
+	inputPort : I_InputPort;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[// once: a probe referring to the node's 'hresult' output, and the data behind its 'hrPrev' input
+IF hresultProbeTried THEN
+	RETURN;
+END_IF
+hresultProbeTried := TRUE;
+IF OutputPorts.TryGetOutputPortByName('hresult', port) THEN
+	hresultProbeBound := port.TryHandleDataBindRequest(hresultProbe);
+END_IF
+IF InputPorts.TryGetInputPortByName('hrPrev', inputPort) THEN
+	inputPort.TryConnectTo(hrPrevCapture); // declines by design: the port is left as it was
+	hrPrevData := hrPrevCapture.Captured;
+END_IF]]></ST>
       </Implementation>
     </Method>
   </POU>

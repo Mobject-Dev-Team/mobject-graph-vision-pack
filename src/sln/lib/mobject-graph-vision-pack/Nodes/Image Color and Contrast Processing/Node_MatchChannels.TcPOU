@@ -1,0 +1,114 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.18">
+  <POU Name="Node_MatchChannels" Id="{c091b965-792f-4b79-9cd6-d022109c38d5}" SpecialFunc="None">
+    <Declaration><![CDATA[{attribute 'linkalways'}
+{attribute 'no_explicit_call' := 'This FB is a CLASS and must be accessed using methods or properties'}
+{attribute 'enable_dynamic_creation'}
+// Gives an image the channel count a model wants: nChannels 1 or 3. Mono to 3 channels repeats the
+// grey; colour to 1 converts to grey; 4 channels drop alpha. Colour sources are taken as RGB /
+// RGBA, and eOrder is the order of a 3-channel result (BGR for models trained on OpenCV-loaded
+// images, e.g. PP-OCR). An image that already fits is copied (reordered for BGR).
+FUNCTION_BLOCK Node_MatchChannels EXTENDS VisionNode
+VAR
+	ipSrcImage : _ITcVnImage;
+	hrPrev : _HRESULT(S_OK);
+	nChannels : _UDINT(3);
+	eOrder : _E_ChannelOrder(E_ChannelOrder.RGB);
+	ipDestImage : _ITcVnImage;
+	hresult : _HRESULT(S_OK);
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[]]></ST>
+    </Implementation>
+    <Method Name="Clone" Id="{a8a53d73-1d2e-491f-b173-70b0f62188e7}">
+      <Declaration><![CDATA[METHOD PUBLIC Clone : I_Node
+VAR
+	pNode : POINTER TO Node_MatchChannels;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[pNode := __NEW(Node_MatchChannels);
+Clone := pNode^;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="FB_init" Id="{52d81017-f661-4fe6-98b8-fb8578948844}">
+      <Declaration><![CDATA[METHOD FB_init : BOOL
+VAR_INPUT
+	bInitRetains : BOOL; // if TRUE, the retain variables are initialized (warm start / cold start)
+	bInCopyCode : BOOL;  // if TRUE, the instance afterwards gets moved into the copy code (online change)
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[AddInput('ipSrcImage', ipSrcImage);
+AddInput('hrPrev', hrPrev);
+AddParameter('nChannels', nChannels);
+AddParameter('eOrder', eOrder);
+AddOutput('ipDestImage', ipDestImage);
+AddOutput('hresult', hresult);]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="OnExecute" Id="{9275d5ae-733f-4cb6-92fc-61b748b11b53}">
+      <Declaration><![CDATA[METHOD PROTECTED OnExecute
+VAR
+	pixelFormat : TcVnPixelFormat;
+	source : UDINT;
+	bgr : BOOL;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[hresult.Value := F_VN_GetPixelFormat(ipImage := ipSrcImage.Value, stPixelFormat := pixelFormat, hrPrev := hrPrev.Value);
+IF FAILED(hresult.Value) THEN
+	RETURN;
+END_IF
+source := BYTE_TO_UDINT(pixelFormat.nChannels);
+bgr := eOrder.Value = E_ChannelOrder.BGR;
+IF nChannels.Value = 1 THEN
+	CASE source OF
+		1: hresult.Value := F_VN_CopyImage(ipSrcImage := ipSrcImage.Value, ipDestImage := ipDestImage.Value, hrPrev := hresult.Value);
+		3: hresult.Value := Convert(ETcVnColorSpaceTransform.TCVN_CST_RGB_TO_GRAY);
+		4: hresult.Value := Convert(ETcVnColorSpaceTransform.TCVN_CST_RGBA_TO_GRAY);
+	END_CASE
+ELSE
+	CASE source OF
+		1: hresult.Value := Convert(ETcVnColorSpaceTransform.TCVN_CST_GRAY_TO_RGB); // the same grey in each channel: order doesn't matter
+		3:
+			IF bgr THEN
+				hresult.Value := Convert(ETcVnColorSpaceTransform.TCVN_CST_RGB_TO_BGR);
+			ELSE
+				hresult.Value := F_VN_CopyImage(ipSrcImage := ipSrcImage.Value, ipDestImage := ipDestImage.Value, hrPrev := hresult.Value);
+			END_IF
+		4:
+			IF bgr THEN
+				hresult.Value := Convert(ETcVnColorSpaceTransform.TCVN_CST_RGBA_TO_BGR);
+			ELSE
+				hresult.Value := Convert(ETcVnColorSpaceTransform.TCVN_CST_RGBA_TO_RGB);
+			END_IF
+	END_CASE
+END_IF]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="Convert" Id="{8b190f40-24fd-4984-a460-a90d5024e37a}">
+      <Declaration><![CDATA[METHOD PRIVATE Convert : HRESULT
+VAR_INPUT
+	Transform : ETcVnColorSpaceTransform;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[Convert := F_VN_ConvertColorSpace(ipSrcImage := ipSrcImage.Value, ipDestImage := ipDestImage.Value, eTransform := Transform, hrPrev := hresult.Value);]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="PreExecutionCheck" Id="{9d88aa98-07cc-43b2-9491-c56620c907c3}">
+      <Declaration><![CDATA[METHOD PUBLIC PreExecutionCheck
+VAR_INPUT
+	Check : I_PreExecutionChecks;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[Check.IsTrue(ipSrcImage.IsValid, 'ipSrcImage must contain an image');
+Check.IsTrue(nChannels.Value = 1 OR nChannels.Value = 3, 'nChannels must be 1 or 3');
+Check.IsTrue(NOT ipSrcImage.IsValid OR_ELSE ipSrcImage.HasChannelCount(1) OR_ELSE ipSrcImage.HasChannelCount(3) OR_ELSE ipSrcImage.HasChannelCount(4), 'ipSrcImage must have 1, 3 or 4 channels');]]></ST>
+      </Implementation>
+    </Method>
+  </POU>
+</TcPlcObject>

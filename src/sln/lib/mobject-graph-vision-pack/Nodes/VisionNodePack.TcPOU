@@ -908,6 +908,7 @@ VAR
     node_F_VN_Clahe : Node_F_VN_Clahe;
     node_F_VN_ClaheExp : Node_F_VN_ClaheExp;
     node_F_VN_ConvertColorSpace : Node_F_VN_ConvertColorSpace;
+    node_MatchChannels : Node_MatchChannels;
     node_F_VN_GenerateColorMap : Node_F_VN_GenerateColorMap;
     node_F_VN_GenerateCustomColorMap : Node_F_VN_GenerateCustomColorMap;
     node_F_VN_Histogram : Node_F_VN_Histogram;
@@ -1162,6 +1163,8 @@ VAR
 	node_F_VN_SoftMax : Node_F_VN_SoftMax;
 	node_SqueezeImage : Node_SqueezeImage;
 	node_SoftMaxRows : Node_SoftMaxRows;
+	node_DecodeDetections : Node_DecodeDetections;
+	node_DrawDetections : Node_DrawDetections;
 	node_ExecuteNeuralNetwork_Async : Node_ExecuteNeuralNetwork_Async; // runs in the model task (NeuralNetworkWorker)
 	
 END_VAR
@@ -2077,6 +2080,7 @@ NodeFactory.AddNodeAsPrototype('Vision/Image Color and Contrast Processing/F_VN_
 NodeFactory.AddNodeAsPrototype('Vision/Image Color and Contrast Processing/F_VN_Clahe', node_F_VN_Clahe);
 NodeFactory.AddNodeAsPrototype('Vision/Image Color and Contrast Processing/F_VN_ClaheExp', node_F_VN_ClaheExp);
 NodeFactory.AddNodeAsPrototype('Vision/Image Color and Contrast Processing/F_VN_ConvertColorSpace', node_F_VN_ConvertColorSpace);
+NodeFactory.AddNodeAsPrototype('Vision/Image Color and Contrast Processing/MatchChannels', node_MatchChannels);
 NodeFactory.AddNodeAsPrototype('Vision/Image Color and Contrast Processing/F_VN_GenerateColorMap', node_F_VN_GenerateColorMap);
 NodeFactory.AddNodeAsPrototype('Vision/Image Color and Contrast Processing/F_VN_GenerateCustomColorMap', node_F_VN_GenerateCustomColorMap);
 NodeFactory.AddNodeAsPrototype('Vision/Image Color and Contrast Processing/F_VN_Histogram', node_F_VN_Histogram);
@@ -2330,6 +2334,8 @@ NodeFactory.AddNodeAsPrototype('Vision/Neural Network/F_VN_SigmoidExp', node_F_V
 NodeFactory.AddNodeAsPrototype('Vision/Neural Network/F_VN_SoftMax', node_F_VN_SoftMax);
 NodeFactory.AddNodeAsPrototype('Vision/Neural Network/SqueezeImage', node_SqueezeImage);
 NodeFactory.AddNodeAsPrototype('Vision/Neural Network/SoftMaxRows', node_SoftMaxRows);
+NodeFactory.AddNodeAsPrototype('Vision/Neural Network/DecodeDetections', node_DecodeDetections);
+NodeFactory.AddNodeAsPrototype('Vision/Neural Network/DrawDetections', node_DrawDetections);
 NodeFactory.AddNodeAsPrototype('Vision/Neural Network/ExecuteNeuralNetwork_Async', node_ExecuteNeuralNetwork_Async);
 
 ]]></ST>

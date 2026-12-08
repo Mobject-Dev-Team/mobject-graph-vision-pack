@@ -13,6 +13,7 @@ VAR
     ipDestImage : _ITcVnImage;
     hrPrev : _HRESULT(S_OK);
     hresult : _HRESULT(S_OK);
+    nInputChannels : _UDINT(0); // parameter: the channels the model wants, 0 for no check
 END_VAR
 ]]></Declaration>
     <Implementation>
@@ -40,6 +41,7 @@ END_VAR
         <ST><![CDATA[AddInput('ipNeuralNetwork', ipNeuralNetwork);
 AddInput('ipSrcImage', ipSrcImage);
 AddInput('hrPrev', hrPrev);
+AddParameter('nInputChannels', nInputChannels);
 AddOutput('ipDestImage', ipDestImage);
 AddOutput('hresult', hresult);
 ]]></ST>
@@ -61,11 +63,21 @@ AddOutput('hresult', hresult);
       <Declaration><![CDATA[METHOD PUBLIC PreExecutionCheck
 VAR_INPUT
 	Check : I_PreExecutionChecks;
-END_VAR]]></Declaration>
+END_VAR
+VAR
+	channels : UDINT;
+	channelsMatch : BOOL;
+END_VAR
+]]></Declaration>
       <Implementation>
         <ST><![CDATA[// Tc3_Vision returns INVALIDPARM (0x9811070B) for a null model and for a null image alike; say which.
 Check.IsTrue(ipNeuralNetwork.IsValid, 'No model loaded');
 Check.IsTrue(ipSrcImage.IsValid, 'ipSrcImage must contain an image');
+// a wrong channel count makes OpenCV throw inside the call, which used to stop the runtime
+IF nInputChannels.Value > 0 THEN
+	channels := TensorChannelCount(Image := ipSrcImage.Value, Wanted := nInputChannels.Value, Matches => channelsMatch);
+	Check.IsTrue(channelsMatch, CONCAT(CONCAT(CONCAT(CONCAT('The model wants ', UDINT_TO_STRING(nInputChannels.Value)), ' channels; ipSrcImage has '), UDINT_TO_STRING(channels)), ' (use MatchChannels)'));
+END_IF
 ]]></ST>
       </Implementation>
     </Method>

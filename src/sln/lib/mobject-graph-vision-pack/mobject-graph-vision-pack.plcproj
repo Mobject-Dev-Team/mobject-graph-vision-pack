@@ -19,7 +19,7 @@
     <Company>mobject</Company>
     <Released>false</Released>
     <Title>mobject-graph-vision-pack</Title>
-    <ProjectVersion>0.17.1</ProjectVersion>
+    <ProjectVersion>0.17.8</ProjectVersion>
     <DefaultNamespace>mobject-graph-vision-pack</DefaultNamespace>
     <Placeholder>mobject-graph-vision-pack</Placeholder>
     <Author>mobject dev team</Author>
@@ -427,6 +427,24 @@
     <Compile Include="Datatypes\Enums\_ETcVnReduceType.TcPOU">
       <SubType>Code</SubType>
     </Compile>
+    <Compile Include="Datatypes\Enums\E_DetectionFormat.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Datatypes\Enums\_E_DetectionFormat.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Datatypes\Enums\E_ChannelOrder.TcDUT">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Datatypes\Enums\_E_ChannelOrder.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Nodes\Neural Network\Node_DecodeDetections.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Nodes\Neural Network\Node_DrawDetections.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
     <Compile Include="Datatypes\Enums\_ETcVnDiffusivityTypeKAZE.TcPOU">
       <SubType>Code</SubType>
     </Compile>
@@ -759,6 +777,9 @@
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="Functions\Checks\ImageHasElementType.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Functions\Checks\TensorChannelCount.TcPOU">
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="Functions\Checks\ImagesHaveMatchingChannels.TcPOU">
@@ -3215,6 +3236,9 @@
     <Compile Include="Nodes\Image Color and Contrast Processing\Node_F_VN_ConvertColorSpace.TcPOU">
       <SubType>Code</SubType>
     </Compile>
+    <Compile Include="Nodes\Image Color and Contrast Processing\Node_MatchChannels.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
     <Compile Include="Nodes\Image Color and Contrast Processing\Node_F_VN_GenerateColorMap.TcPOU">
       <SubType>Code</SubType>
     </Compile>
@@ -3679,6 +3703,12 @@
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="Nodes\VisionNodePack.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Nodes\VisionNode\InputDataCapture.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Nodes\VisionNode\NodeExceptionAlarm.TcPOU">
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="Nodes\VisionNode\VisionNode.TcPOU">

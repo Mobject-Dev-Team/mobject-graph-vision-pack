@@ -12,6 +12,7 @@ VAR_INPUT
 	resultToReturn : HRESULT := S_OK;
 	abandonWorker : I_NeuralNetworkWorker; // set, with abandonTicket, to abandon the job mid-run
 	abandonTicket : UDINT;
+	throwException : BOOL; // divides by zero inside Execute, to test that the worker catches it
 END_VAR
 ]]></Declaration>
     <Implementation>
@@ -25,9 +26,16 @@ VAR_INPUT
 	OutputNames : ITcVnContainer;
 	Outputs : REFERENCE TO ITcVnContainer;
 END_VAR
+VAR
+	zero : UDINT;
+END_VAR
 ]]></Declaration>
       <Implementation>
         <ST><![CDATA[calls := calls + 1;
+IF throwException THEN
+	zero := 0;
+	calls := calls / zero; // a PLC exception, as a Tc3_Vision library exception would be
+END_IF
 IF abandonWorker <> 0 THEN
 	abandonWorker.Abandon(abandonTicket);
 END_IF

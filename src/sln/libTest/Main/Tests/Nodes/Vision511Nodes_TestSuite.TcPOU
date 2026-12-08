@@ -7,6 +7,7 @@
 FUNCTION_BLOCK Vision511Nodes_TestSuite EXTENDS TcUnit.FB_TestSuite
 VAR
 	thinning : TestThinningExp;
+	noSource : TestThinningExp; // never given a source image
 	barChains : TestExtractSkeletonChainsExp;
 	ringChains : TestExtractSkeletonChainsExp;
 	mapsReal : TestCreateUndistortionMapsExp;
@@ -22,7 +23,8 @@ END_VAR
 TestSkeletonMainLineOfABar();
 TestSkeletonKeepsARingClosed();
 TestUndistortionMapsWithoutDistortionAreIdentity();
-TestUndistortionMapsFixedPointMakesBothMaps();]]></ST>
+TestUndistortionMapsFixedPointMakesBothMaps();
+TestFailedPrecheckSetsInvalidParm();]]></ST>
     </Implementation>
     <Method Name="DrawBar" Id="{b9f63060-4da8-47ca-8a80-51f95a2ec945}">
       <Declaration><![CDATA[METHOD PRIVATE DrawBar
@@ -176,6 +178,18 @@ hr := F_VN_GetImageWidth(mapsInt.Map2, nWidth2, hr);
 AssertTrue(Condition := SUCCEEDED(hr), Message := 'both maps should be created for INT with 2 channels');
 AssertEquals_UDINT(Expected := SIZE, Actual := nWidth1, Message := 'map 1 should be as wide as the image');
 AssertEquals_UDINT(Expected := SIZE, Actual := nWidth2, Message := 'map 2 should be as wide as the image');
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestFailedPrecheckSetsInvalidParm" Id="{62e8f70c-2982-47f5-8c89-ecf7962d2269}">
+      <Declaration><![CDATA[METHOD TestFailedPrecheckSetsInvalidParm
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[// VisionNode (0.17.8): a node whose precheck fails (here: no source image) never leaves its
+// 'hresult' at S_OK; it reports INVALIDPARM, as Tc3_Vision does for an invalid input.
+TEST('TestFailedPrecheckSetsInvalidParm');
+noSource.Execute();
+AssertEquals_DINT(Expected := DWORD_TO_DINT(16#9811070B), Actual := noSource.Result, Message := 'a failed precheck should set hresult to INVALIDPARM (16#9811070B)');
 TEST_FINISHED();]]></ST>
       </Implementation>
     </Method>
