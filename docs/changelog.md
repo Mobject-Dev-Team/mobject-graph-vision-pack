@@ -1,5 +1,56 @@
 # Changelog
 
+## v0.17.1-beta — no watchdog on the async inference
+
+- removed `maxExecutionMs` from `ExecuteNeuralNetwork_Async`, `MaxExecutionMs` from `NeuralNetworkWorker.TrySubmit`, and the worker's `LastFunctionsMonitored`. On the dev PLC (YOLOS-tiny), `F_VN_ExecuteNeuralNetwork_MO` ignored the Vision watchdog: a 500 ms limit let a 1234 ms run finish, so the parameter promised a bound it could not keep. `timeoutMs` is the bound. On a timeout the node gives up and the inference runs to the end in the model task, which then drops its result.
+- measured on the dev PLC with 0.17.0:
+  - YOLOS-tiny runs in 1146–1311 ms in NnTask.
+  - SqueezeImage turns the logits into [100,92], and F_VN_SoftMax then succeeds.
+  - one model run at the same time in the graph task and in NnTask gives identical results.
+  - router memory is steady across runs.
+- new node `Vision/Neural Network/SoftMaxRows`: a softmax along each row of a 2-D REAL image, so every row sums to 1. Detectors need it: `F_VN_SoftMax` normalises the whole image, so YOLOS's [100,92] logits came out as one distribution over all 9200 values instead of 100 sets of class scores. Each row's maximum is subtracted before `EXP`. A 3-D input fails its check with a pointer to SqueezeImage.
+- references mobject-graph-plc-pack v0.21.2 (TwinCAT Status as an async node, for the editor's 1-pass Run).
+- libTest references 0.17.1 and adds `TestSoftMaxRowsWithoutImageFailsItsCheck`.
+
+## v0.17.0-beta — run neural network inference in a model task
+
+- new node `Vision/Neural Network/ExecuteNeuralNetwork_Async` (an mobject-graph `AsyncNode`): the inference runs in the project's own slower task while the graph waits, so the graph task, which also serves the editor's ADS RPC, keeps its cycle. A YOLOS-tiny run takes 1.6–2.4 s on the dev PLC, so run inline it stalled RPC.
+  - inputs `ipNeuralNetwork`, `ipSrcImage`, `hrPrev`.
+  - parameters:
+    - `outputNames`: `;`-separated, exactly as `F_VN_GetNeuralNetworkLayerNames` gives them; empty returns every unconnected output.
+    - `maxExecutionMs` (default 5000): the Vision watchdog around the inference.
+    - `timeoutMs` (default 10000): inherited; covers waiting for another node's inference as well.
+  - outputs:
+    - `ipDestImages` (in `outputNames` order).
+    - `ipDestImage`: the first output.
+    - `executionTimeMs`: the inference alone, from the CPU counter.
+    - `hresult` and `error`.
+  - the input image is copied when the node starts, so later runs of the graph never change what the model sees.
+  - failures name their cause:
+    - `This PLC has no model task: call a NeuralNetworkWorker from a slower task (see docs)`. There is no inline fallback.
+    - `No model loaded`.
+    - `The model task is not running: ...`, when a queued job goes unpicked for 5 s.
+    - a watchdog stop.
+    - low router memory.
+    - `Inference failed, error 16#...`.
+- new `NeuralNetworkWorker` FB (folder `Workers/NeuralNetwork`). A library can't create a task, so the project:
+  - adds a task below the graph task (Vision Studio: `NnTask`, priority 20, 10 ms, no watchdog);
+  - calls `worker.CyclicCall()` from it;
+  - hands the worker to the pack before installing it, with `visionPack.UseNeuralNetworkWorker(NN_TASK.worker)`.
+- how the worker shares jobs with the graph task:
+  - one job at a time: a second node waits (BUSY).
+  - the two tasks share one slot guarded by a `TestAndSet` lock. The lock is held only for a few field copies, never during the inference, so neither task ever waits on the other.
+  - references: the worker takes its own on the model and image, and hands the output container's to the node. An abandoned job's results (a timeout, or the graph stopped) are released when they arrive.
+- memory and diagnostics:
+  - before each job the worker checks free router memory against `MinFreeMemoryMB` (default 400) and refuses the job rather than failing mid-run.
+  - `LastFunctionsMonitored` says whether the inference honoured the Vision watchdog.
+- new node `Vision/Neural Network/SqueezeImage`, which drops size-1 dimensions:
+  - `nAxis` -1 (the default) drops leading ones while more than 2 dimensions remain, e.g. YOLOS logits [1,100,92] become [100,92], which 2-D functions such as `F_VN_SoftMax` can read.
+  - `nAxis` >= 0 drops that one dimension.
+  - outputs `aShape`.
+  - `F_VN_ReshapeImage` stays for general reshapes.
+- libTest references 0.17.0 and adds `NeuralNetworkWorker_TestSuite` (the job slot with a fake executor: run, BUSY, abandon before, during and after a run, failure, tickets, refcounts) and `NeuralNetworkAsyncNodes_TestSuite`.
+
 ## v0.16.3-beta — mobject-graph 0.20.1
 
 - references mobject-graph v0.20.1 (node and graph cycle times from the CPU counter; on UmRT DC time stands still within a cycle, so every `lastCycleTimeInNs` was 0) and mobject-graph-plc-pack v0.21.1, which moves to the same mobject-graph. No node changes. libTest moves with it.

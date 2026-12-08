@@ -1,0 +1,34 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.18">
+  <POU Name="NeuralNetworkExecutor" Id="{8169d3fb-e1dd-40a1-b3d7-1a194f5d7096}" SpecialFunc="None">
+    <Declaration><![CDATA[{attribute 'linkalways'}
+{attribute 'no_explicit_call' := 'This FB is a CLASS and must be accessed using methods or properties'}
+{attribute 'enable_dynamic_creation'}
+// Runs a job with F_VN_ExecuteNeuralNetwork_MO. NeuralNetworkWorker's default executor.
+FUNCTION_BLOCK NeuralNetworkExecutor IMPLEMENTS I_NeuralNetworkExecutor
+VAR
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[]]></ST>
+    </Implementation>
+    <Method Name="Execute" Id="{f7037383-dc94-4860-9ee6-b893be40f804}">
+      <Declaration><![CDATA[METHOD Execute : HRESULT
+VAR_INPUT
+	Network : ITcVnNeuralNetwork;
+	Image : ITcVnImage;
+	OutputNames : ITcVnContainer; // ContainerType_Vector_String_SINT, or 0 for every unconnected output
+	Outputs : REFERENCE TO ITcVnContainer; // 0 on entry; receives a new container of output images
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[Execute := F_VN_ExecuteNeuralNetwork_MO(
+	ipNeuralNetwork := Network,
+	ipSrcImage := Image,
+	ipDestImages := Outputs,
+	ipOutputNames := OutputNames,
+	hrPrev := S_OK);]]></ST>
+      </Implementation>
+    </Method>
+  </POU>
+</TcPlcObject>

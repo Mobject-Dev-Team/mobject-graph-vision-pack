@@ -1,0 +1,130 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.18">
+  <POU Name="Node_SoftMaxRows" Id="{25dcefc8-7df9-4ecf-ae1f-701be3a56dce}" SpecialFunc="None">
+    <Declaration><![CDATA[{attribute 'linkalways'}
+{attribute 'no_explicit_call' := 'This FB is a CLASS and must be accessed using methods or properties'}
+{attribute 'enable_dynamic_creation'}
+// Softmax along each row of a 2-D REAL image: every row of ipDestImage sums to 1. F_VN_SoftMax
+// normalises the whole image at once, which is wrong for detector outputs such as YOLOS's logits
+// ([100,92] after SqueezeImage: one row of class scores per query). Each row has its maximum
+// subtracted before EXP, so large logits do not overflow.
+FUNCTION_BLOCK Node_SoftMaxRows EXTENDS VisionNode
+VAR
+	ipSrcImage : _ITcVnImage;
+	hrPrev : _HRESULT(S_OK);
+	ipDestImage : _ITcVnImage;
+	hresult : _HRESULT(S_OK);
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[]]></ST>
+    </Implementation>
+    <Method Name="Clone" Id="{38728acc-95d8-4066-b620-dd1d923bddaa}">
+      <Declaration><![CDATA[METHOD PUBLIC Clone : I_Node
+VAR
+	pNode : POINTER TO Node_SoftMaxRows;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[pNode := __NEW(Node_SoftMaxRows);
+Clone := pNode^;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="FB_init" Id="{23f2e545-a73a-4323-a7c0-ecf256b40921}">
+      <Declaration><![CDATA[METHOD FB_init : BOOL
+VAR_INPUT
+	bInitRetains : BOOL; // if TRUE, the retain variables are initialized (warm start / cold start)
+	bInCopyCode : BOOL;  // if TRUE, the instance afterwards gets moved into the copy code (online change)
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[AddInput('ipSrcImage', ipSrcImage);
+AddInput('hrPrev', hrPrev);
+AddOutput('ipDestImage', ipDestImage);
+AddOutput('hresult', hresult);]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="OnExecute" Id="{4ad89ebe-233d-4555-817d-36ce03956972}">
+      <Declaration><![CDATA[METHOD PROTECTED OnExecute
+VAR
+	width : UDINT;
+	height : UDINT;
+	y : UDINT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[hresult.Value := F_VN_CopyImage(ipSrcImage := ipSrcImage.Value, ipDestImage := ipDestImage.Value, hrPrev := hrPrev.Value);
+hresult.Value := F_VN_GetImageWidth(ipImage := ipDestImage.Value, nWidth := width, hrPrev := hresult.Value);
+hresult.Value := F_VN_GetImageHeight(ipImage := ipDestImage.Value, nHeight := height, hrPrev := hresult.Value);
+IF FAILED(hresult.Value) OR width = 0 OR height = 0 THEN
+	RETURN;
+END_IF
+FOR y := 0 TO height - 1 DO
+	IF NOT SoftMaxRow(Row := y, Width := width) THEN
+		hresult.Value := DWORD_TO_DINT(16#80004005); // E_FAIL: the row could not be read
+		RETURN;
+	END_IF
+END_FOR]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="SoftMaxRow" Id="{b9f3aa32-3e23-4496-940f-bf394e62ec6b}">
+      <Declaration><![CDATA[METHOD PRIVATE SoftMaxRow : BOOL
+VAR_INPUT
+	Row : UDINT;
+	Width : UDINT;
+END_VAR
+VAR
+	pRow : PVOID;
+	pValue : POINTER TO REAL;
+	x : UDINT;
+	rowMax : REAL;
+	value : LREAL;
+	sum : LREAL;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[IF NOT ipDestImage.TryGetRowPointer(RowIndex := Row, Destination := ADR(pRow)) OR pRow = 0 THEN
+	RETURN;
+END_IF
+pValue := pRow;
+rowMax := pValue^;
+FOR x := 1 TO Width - 1 DO
+	pValue := pRow + x * SIZEOF(REAL);
+	rowMax := MAX(rowMax, pValue^);
+END_FOR
+FOR x := 0 TO Width - 1 DO
+	pValue := pRow + x * SIZEOF(REAL);
+	value := EXP(REAL_TO_LREAL(pValue^ - rowMax));
+	pValue^ := LREAL_TO_REAL(value);
+	sum := sum + value;
+END_FOR
+IF sum > 0 THEN
+	FOR x := 0 TO Width - 1 DO
+		pValue := pRow + x * SIZEOF(REAL);
+		pValue^ := LREAL_TO_REAL(REAL_TO_LREAL(pValue^) / sum);
+	END_FOR
+END_IF
+ipDestImage.TryReleaseRowPointer(ppRow := ADR(pRow));
+SoftMaxRow := TRUE;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="PreExecutionCheck" Id="{b3408b00-8e43-40ed-aef3-477e5e803ec4}">
+      <Declaration><![CDATA[METHOD PUBLIC PreExecutionCheck
+VAR_INPUT
+	Check : I_PreExecutionChecks;
+END_VAR
+VAR
+	shape : TcVnArray33_UDINT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[Check.IsTrue(ipSrcImage.IsValid, 'ipSrcImage must contain an image');
+Check.IsTrue(ipSrcImage.IsElementType(ETcVnElementType.TCVN_ET_REAL), 'ipSrcImage must be element type REAL');
+Check.IsTrue(ipSrcImage.HasChannelCount(1), 'ipSrcImage must have 1 channel');
+IF ipSrcImage.IsValid AND_THEN SUCCEEDED(F_VN_GetLayoutInfo(ipImage := ipSrcImage.Value, aLayoutInfo := shape, hrPrev := S_OK)) THEN
+	Check.IsTrue(shape[0] <= 2, 'ipSrcImage must be 2-D: use SqueezeImage (or F_VN_ReshapeImage) first');
+END_IF]]></ST>
+      </Implementation>
+    </Method>
+  </POU>
+</TcPlcObject>
