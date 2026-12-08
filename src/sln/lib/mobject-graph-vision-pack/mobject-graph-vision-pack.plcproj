@@ -19,7 +19,7 @@
     <Company>mobject</Company>
     <Released>false</Released>
     <Title>mobject-graph-vision-pack</Title>
-    <ProjectVersion>0.15.0</ProjectVersion>
+    <ProjectVersion>0.16.0</ProjectVersion>
     <DefaultNamespace>mobject-graph-vision-pack</DefaultNamespace>
     <Placeholder>mobject-graph-vision-pack</Placeholder>
     <Author>mobject dev team</Author>
@@ -87,6 +87,8 @@
     <Folder Include="Datatypes\Interfaces\Images" />
     <Folder Include="Datatypes\Interfaces\Images\ITcVnImage" />
     <Folder Include="Datatypes\Interfaces\Images\ITcVnDisplayableImage" />
+    <Folder Include="Datatypes\Interfaces\NeuralNetwork" />
+    <Folder Include="Datatypes\Interfaces\NeuralNetwork\ITcVnNeuralNetwork" />
     <Folder Include="Datatypes\Structs" />
     <Folder Include="Extensions\WatchdogCheck" />
     <Folder Include="Extensions\PreExecutionCheck" />
@@ -3611,6 +3613,27 @@
     <Compile Include="Nodes\Neural Network\Node_F_VN_Reduce.TcPOU">
       <SubType>Code</SubType>
       <ExcludeFromBuild>false</ExcludeFromBuild>
+    </Compile>
+    <Compile Include="Datatypes\Interfaces\NeuralNetwork\ITcVnNeuralNetwork\I_InterfaceDatatype_ITcVnNeuralNetwork.TcIO">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Datatypes\Interfaces\NeuralNetwork\ITcVnNeuralNetwork\_ITcVnNeuralNetwork.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Nodes\Neural Network\Node_F_VN_ExecuteNeuralNetwork.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Nodes\Neural Network\Node_F_VN_ExecuteNeuralNetwork_SO.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Nodes\Neural Network\Node_F_VN_ExecuteNeuralNetwork_MO.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Nodes\Neural Network\Node_F_VN_GetNeuralNetworkLayerNames.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Nodes\Neural Network\Node_F_VN_GetNeuralNetworkLayerNamesExp.TcPOU">
+      <SubType>Code</SubType>
     </Compile>
     <Compile Include="Nodes\Neural Network\Node_F_VN_SoftMax.TcPOU">
       <SubType>Code</SubType>

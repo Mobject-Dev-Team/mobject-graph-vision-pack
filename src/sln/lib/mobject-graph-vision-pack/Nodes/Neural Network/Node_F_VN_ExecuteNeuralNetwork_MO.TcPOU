@@ -1,0 +1,77 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.18">
+  <POU Name="Node_F_VN_ExecuteNeuralNetwork_MO" Id="{6c3eb21a-2017-4cae-91b9-c96b62e0fdf6}" SpecialFunc="None">
+    <Declaration><![CDATA[{attribute 'linkalways'}
+{attribute 'no_explicit_call' := 'This FB is a CLASS and must be accessed using methods or properties'}
+{attribute 'enable_dynamic_creation'}
+// Runs a loaded neural network (ITcVnNeuralNetwork, e.g. from LoadNeuralNetwork_FromResource) on a
+// preprocessed input tensor. Inference takes tens of ms, well over a 1 ms task cycle.
+// ipOutputNames is optional: unwired, the outputs of all unconnected output layers are returned.
+FUNCTION_BLOCK Node_F_VN_ExecuteNeuralNetwork_MO EXTENDS VisionNode
+VAR
+    ipNeuralNetwork : _ITcVnNeuralNetwork;
+    ipSrcImage : _ITcVnImage;
+    ipDestImages : _ITcVnContainer;
+    ipOutputNames : _ITcVnContainer;
+    hrPrev : _HRESULT(S_OK);
+    hresult : _HRESULT(S_OK);
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[]]></ST>
+    </Implementation>
+    <Folder Name="Constructor" Id="{4d8cb6a1-d863-42ab-81ca-4b03c9f3148a}" />
+    <Method Name="Clone" Id="{d7e333e9-f65b-4dbe-8e88-adedb2f6961a}">
+      <Declaration><![CDATA[METHOD PUBLIC Clone : I_Node
+VAR
+	pNode : POINTER TO Node_F_VN_ExecuteNeuralNetwork_MO;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[pNode := __NEW(Node_F_VN_ExecuteNeuralNetwork_MO);
+Clone := pNode^;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="FB_init" Id="{e61e8631-20c2-49d8-961c-75d35feb3eaa}" FolderPath="Constructor\">
+      <Declaration><![CDATA[METHOD FB_init : BOOL
+VAR_INPUT
+	bInitRetains : BOOL; // if TRUE, the retain variables are initialized (warm start / cold start)
+	bInCopyCode : BOOL;  // if TRUE, the instance afterwards gets moved into the copy code (online change)
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[AddInput('ipNeuralNetwork', ipNeuralNetwork);
+AddInput('ipSrcImage', ipSrcImage);
+AddInput('ipOutputNames', ipOutputNames);
+AddInput('hrPrev', hrPrev);
+AddOutput('ipDestImages', ipDestImages);
+AddOutput('hresult', hresult);
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="OnExecute" Id="{fa99c6bf-59b3-4305-9032-1be5fa9fbe8b}">
+      <Declaration><![CDATA[METHOD PROTECTED OnExecute
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[hresult.Value := F_VN_ExecuteNeuralNetwork_MO(
+	ipNeuralNetwork := ipNeuralNetwork.Value,
+	ipSrcImage := ipSrcImage.Value,
+	ipDestImages := ipDestImages.Value,
+	ipOutputNames := ipOutputNames.Value,
+	hrPrev := hrPrev.Value);
+]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="PreExecutionCheck" Id="{7fe2a246-ba59-4d8f-9ca5-036cc0da627f}">
+      <Declaration><![CDATA[METHOD PUBLIC PreExecutionCheck
+VAR_INPUT
+	Check : I_PreExecutionChecks;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[// Tc3_Vision returns INVALIDPARM (0x9811070B) for a null model and for a null image alike; say which.
+Check.IsTrue(ipNeuralNetwork.IsValid, 'No model loaded');
+Check.IsTrue(ipSrcImage.IsValid, 'ipSrcImage must contain an image');
+]]></ST>
+      </Implementation>
+    </Method>
+  </POU>
+</TcPlcObject>

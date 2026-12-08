@@ -1,0 +1,37 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.18">
+  <POU Name="_ITcVnNeuralNetwork_TestSuite" Id="{7d6e7b14-7ea5-4a8b-8751-a37198b28149}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK _ITcVnNeuralNetwork_TestSuite EXTENDS TcUnit.FB_TestSuite
+VAR
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[TestIsValidAfterInit();
+TestIdentifier();]]></ST>
+    </Implementation>
+    <Method Name="TestIsValidAfterInit" Id="{73445525-eaab-4aef-a4bb-17246d3f52ac}">
+      <Declaration><![CDATA[METHOD TestIsValidAfterInit
+VAR
+	_type : _ITcVnNeuralNetwork;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestIsValidAfterInit');
+AssertFalse(Condition := _type.IsValid, Message := 'an unset model should not be valid');
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestIdentifier" Id="{0562ca3b-7a7b-453f-a02d-e2ae0e0ab96d}">
+      <Declaration><![CDATA[METHOD TestIdentifier
+VAR
+	_type : _ITcVnNeuralNetwork;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestIdentifier');
+AssertEquals_STRING(Expected := 'ITcVnNeuralNetwork', Actual := _type.Identifier, Message := 'Incorrect Identifier');
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+  </POU>
+</TcPlcObject>
