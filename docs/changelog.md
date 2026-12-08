@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.16.3-beta — mobject-graph 0.20.1
+
+- references mobject-graph v0.20.1 (node and graph cycle times from the CPU counter; on UmRT DC time stands still within a cycle, so every `lastCycleTimeInNs` was 0) and mobject-graph-plc-pack v0.21.1, which moves to the same mobject-graph. No node changes. libTest moves with it.
+
+## v0.16.2-beta — show a loaded neural network on a Display node
+
+- fixed: a Display/ITcVnNeuralNetwork node always sent `null`, even with a model loaded, so 0.16.1's description never reached the editor. The Display node serializes its own copy, made with `TryCopyContentFrom`, and `_ITcVnNeuralNetwork.TryCopyContentFrom` did nothing. It now shares the model instead of copying it: it takes a `TcAddRef` and releases the model it held before. An unchanged model returns early, since Display copies every cycle.
+- libTest references 0.16.2 and adds `TestTryCopyContentFrom_Empty` and `TestTryCopyContentFrom_WrongType`.
+
+## v0.16.1-beta — describe a loaded neural network
+
+- `_ITcVnNeuralNetwork.SerializeWith` now describes the model so a Display node can show it, instead of always sending `null`:
+  - no model: `null`, as before.
+  - loaded: `{"loaded":true,"type":"<GetTypeName>","inputs":[{"name":"..."}],"outputs":[{"name":"..."}]}`, plus `"truncated":true` when a name list is longer than 255 characters.
+  - names come from `F_VN_GetNeuralNetworkLayerNamesExp_String` (inputs, then unconnected outputs). Tc3_Vision 5.11 has no API for layer shapes or element types, so there are none.
+  - the description is worked out once per model and cached, because Display serializes every cycle. If a call fails (no licence, for instance), that list is empty and the model still shows as loaded.
+- libTest references 0.16.1 and adds `TestSerializeWith_Empty` to `_ITcVnNeuralNetwork_TestSuite`. Describing a real model needs an ONNX file and the licence, so that isn't covered here.
+
 ## v0.16.0-beta — neural network nodes
 
 - new datatype `ITcVnNeuralNetwork` (`_ITcVnNeuralNetwork`), so a loaded model can travel along a link. Nothing in this library produces one: the loader, `LoadNeuralNetwork_FromResource`, lives in cloud-vision-toolkit's Main and outputs this type. Like the other interface types, it isn't serialized.

@@ -8,6 +8,13 @@ FUNCTION_BLOCK _ITcVnNeuralNetwork EXTENDS InterfaceDatatypeBase IMPLEMENTS I_In
 VAR
 	localData : ITcVnNeuralNetwork;
 	activeData : REFERENCE TO ITcVnNeuralNetwork REF= localData;
+	// SerializeWith's description of the model, cached because a Display node serializes every cycle.
+	// describedModel is for identity only: it holds no TcAddRef and is never released or called.
+	describedModel : ITcVnNeuralNetwork;
+	describedTypeName : T_MaxString;
+	describedInputs : T_MaxString; // layer names separated by ';'
+	describedOutputs : T_MaxString;
+	describedTruncated : BOOL;
 END_VAR
 ]]></Declaration>
     <Implementation>
@@ -96,14 +103,108 @@ END_VAR
         <ST><![CDATA[activeData REF= ReferenceTarget;]]></ST>
       </Implementation>
     </Method>
+    <Method Name="RefreshDescription" Id="{8c37be73-43d9-4f58-9d49-44cb7a76ed7a}" FolderPath="Customize\Private\">
+      <Declaration><![CDATA[METHOD PRIVATE RefreshDescription
+VAR
+	hrInputs : HRESULT;
+	hrOutputs : HRESULT;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[// Only called when activeData points at a different model from the cached one. A model freed and
+// another created at the same address would keep the old description; both come from the same
+// loader, so this is accepted rather than holding a reference that keeps a large model alive.
+describedModel := activeData;
+describedTypeName := '';
+describedInputs := '';
+describedOutputs := '';
+
+activeData.GetTypeName(describedTypeName, UDINT_TO_UINT(SIZEOF(describedTypeName)));
+
+hrInputs := F_VN_GetNeuralNetworkLayerNamesExp_String(
+	ipNeuralNetwork := activeData,
+	sLayerNames := describedInputs,
+	nMaxLength := SIZEOF(describedInputs),
+	eLayerNameType := ETcVnLayerNameType.TCVN_LNT_INPUTS,
+	hrPrev := S_OK);
+hrOutputs := F_VN_GetNeuralNetworkLayerNamesExp_String(
+	ipNeuralNetwork := activeData,
+	sLayerNames := describedOutputs,
+	nMaxLength := SIZEOF(describedOutputs),
+	eLayerNameType := ETcVnLayerNameType.TCVN_LNT_OUTPUTS,
+	hrPrev := S_OK);
+
+// A failed call (no licence, for instance) leaves its list empty rather than hiding the model.
+IF FAILED(hrInputs) THEN
+	describedInputs := '';
+END_IF
+IF FAILED(hrOutputs) THEN
+	describedOutputs := '';
+END_IF
+describedTruncated := hrInputs = S_FALSE OR hrOutputs = S_FALSE;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="SerializeLayerNames" Id="{7d248f08-2ae4-4cd6-b0b1-092bccbcce15}" FolderPath="Customize\Private\">
+      <Declaration><![CDATA[METHOD PRIVATE SerializeLayerNames
+VAR_INPUT
+	Serializer : I_Serializer;
+	Names : T_MaxString; // separated by ';'
+END_VAR
+VAR
+	remaining : T_MaxString;
+	name : T_MaxString;
+	separator : INT;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[Serializer.StartArray();
+remaining := Names;
+WHILE LEN(remaining) > 0 DO
+	separator := FIND(remaining, ';');
+	IF separator = 0 THEN
+		name := remaining;
+		remaining := '';
+	ELSE
+		name := LEFT(remaining, separator - 1);
+		remaining := DELETE(remaining, separator, 1);
+	END_IF
+	IF LEN(name) > 0 THEN
+		Serializer.StartObject();
+		Serializer.AddKeyString('name', name);
+		Serializer.EndObject();
+	END_IF
+END_WHILE
+Serializer.EndArray();]]></ST>
+      </Implementation>
+    </Method>
     <Method Name="SerializeWith" Id="{3e2afce8-0701-4a2c-a719-65de8ef1a26e}" FolderPath="Customize\">
       <Declaration><![CDATA[METHOD PUBLIC SerializeWith
 VAR_INPUT
 	Serializer : I_Serializer;
 END_VAR]]></Declaration>
       <Implementation>
-        <ST><![CDATA[// not possible to serialize the data.
-Serializer.AddNull();]]></ST>
+        <ST><![CDATA[// The model itself can't be serialized, so describe it instead:
+// {"loaded":true,"type":"...","inputs":[{"name":"..."}],"outputs":[{"name":"..."}]}
+// plus "truncated":true if a name list was longer than T_MaxString. Tc3_Vision 5.11 has no API for
+// layer shapes or element types, so there are none.
+IF activeData = 0 THEN
+	Serializer.AddNull();
+	RETURN;
+END_IF
+
+IF describedModel <> activeData THEN
+	RefreshDescription();
+END_IF
+
+Serializer.StartObject();
+Serializer.AddKeyBool('loaded', TRUE);
+Serializer.AddKeyString('type', describedTypeName);
+Serializer.AddKey('inputs');
+SerializeLayerNames(Serializer, describedInputs);
+Serializer.AddKey('outputs');
+SerializeLayerNames(Serializer, describedOutputs);
+IF describedTruncated THEN
+	Serializer.AddKeyBool('truncated', TRUE);
+END_IF
+Serializer.EndObject();]]></ST>
       </Implementation>
     </Method>
     <Property Name="Size" Id="{f703afba-8744-443f-a99e-2505bcd13bff}" FolderPath="Core\">
@@ -121,9 +222,31 @@ END_VAR
       <Declaration><![CDATA[METHOD PUBLIC TryCopyContentFrom : BOOL
 VAR_INPUT
 	Source : I_InterfaceDatatype;
+END_VAR
+VAR
+	ipSource : I_InterfaceDatatype_ITcVnNeuralNetwork;
 END_VAR]]></Declaration>
       <Implementation>
-        <ST><![CDATA[// not possible to copy the data, so this will always fail]]></ST>
+        <ST><![CDATA[// Tc3_Vision can't copy a model, and a copy of a large model would be wasteful anyway, so this
+// shares it: it takes a TcAddRef on the source's model and releases the one it held. A Display node
+// shows its input through this every cycle (mobject-graph's AnyInterfaceDisplayNode), so an
+// unchanged model returns early. The reference is dropped when the source changes, or by FB_exit.
+IF NOT __QUERYINTERFACE(Source, ipSource) THEN
+	RETURN;
+END_IF
+
+TryCopyContentFrom := TRUE;
+IF activeData = ipSource.Value THEN
+	RETURN;
+END_IF
+
+IF activeData <> 0 THEN
+	activeData.TcRelease();
+END_IF
+activeData := ipSource.Value;
+IF activeData <> 0 THEN
+	activeData.TcAddRef();
+END_IF]]></ST>
       </Implementation>
     </Method>
     <Method Name="TryDeserializeFrom" Id="{5570f6b1-f1f9-4e7a-88b7-69992be24d59}">
