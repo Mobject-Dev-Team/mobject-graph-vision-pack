@@ -25,17 +25,5 @@ END_VAR
 visionNodePack.RegisterWithNodeFactory(NodeFactory);]]></ST>
       </Implementation>
     </Method>
-    <Method Name="UseNeuralNetworkWorker" Id="{e0485cbc-d71d-4697-b90d-f1d4495b6b6c}">
-      <Declaration><![CDATA[METHOD PUBLIC UseNeuralNetworkWorker
-VAR_INPUT
-	Worker : I_NeuralNetworkWorker; // a NeuralNetworkWorker the project calls from a slower task
-END_VAR
-]]></Declaration>
-      <Implementation>
-        <ST><![CDATA[// ExecuteNeuralNetwork_Async runs its inference in this worker's task. Without one the node fails
-// with 'This PLC has no model task'. Call before graphFramework.Install(visionPack).
-visionNodePack.UseNeuralNetworkWorker(Worker);]]></ST>
-      </Implementation>
-    </Method>
   </POU>
 </TcPlcObject>

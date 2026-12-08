@@ -1,51 +1,18 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.18">
-  <POU Name="Node_ExecuteNeuralNetwork_Async" Id="{643343b7-6720-4fd1-83bf-5210cf9027d8}" SpecialFunc="None">
+  <POU Name="Node_ExecuteNeuralNetwork_Async" Id="{62e05062-a53f-4681-9450-f9af43a59e58}" SpecialFunc="None">
     <Declaration><![CDATA[{attribute 'linkalways'}
 {attribute 'no_explicit_call' := 'This FB is a CLASS and must be accessed using methods or properties'}
 {attribute 'enable_dynamic_creation'}
-// Runs a loaded neural network without holding up the graph task: the inference runs in the
-// project's model task (NeuralNetworkWorker) while the graph waits, and the PLC keeps answering the
-// editor meanwhile. Use it instead of F_VN_ExecuteNeuralNetwork_MO for anything slower than a
-// cycle or two.
-//
-// outputNames picks the outputs by name, separated by ';' or ',' and spelt exactly as
-// F_VN_GetNeuralNetworkLayerNames gives them (the model's Display lists them); empty returns every
-// unconnected output. ipDestImages holds them in that order; ipDestImage is the first, for models
-// with one output. A 3-D output such as [1,100,92] needs SqueezeImage (or F_VN_ReshapeImage) before
-// 2-D functions such as F_VN_SoftMax or F_VN_GetImageWidth.
-//
-// timeoutMs bounds the whole wait, including waiting for another node's inference to finish. On
-// a timeout the inference itself still runs to the end in the model task (Tc3_Vision cannot stop
-// it) and its result is dropped. The input image is copied when the
-// node starts, so later runs of the graph never change what the model sees.
-FUNCTION_BLOCK Node_ExecuteNeuralNetwork_Async EXTENDS AsyncNode
-VAR
-	ipNeuralNetwork : _ITcVnNeuralNetwork;
-	ipSrcImage : _ITcVnImage;
-	hrPrev : _HRESULT(S_OK);
-	outputNames : _STRING(''); // parameter
-	nInputChannels : _UDINT(0); // parameter: the channels the model wants, 0 for no check
-	ipDestImages : _ITcVnContainer;
-	ipDestImage : _ITcVnImage;
-	executionTimeMs : _REAL(0.0);
-	hresult : _HRESULT(S_OK);
-	_worker : I_NeuralNetworkWorker;
-	submitted : BOOL;
-	ticket : UDINT;
-	jobImage : ITcVnImage; // the node's copy of the input, until the worker has its own reference
-	jobOutputNames : ITcVnContainer;
-	pickupTimer : AsyncTimer;
-	cyclesAtSubmit : UDINT;
-END_VAR
-VAR CONSTANT
-	PICKUP_LIMIT_MS : ULINT := 5000; // a queued job the worker never takes: its task is not running
-END_VAR
+// Deprecated: the name ExecuteNeuralNetwork had in vision 0.17.0 to 0.17.8, when it ran in a model
+// task. Kept so graphs saved with it still load; it is now the synchronous ExecuteNeuralNetwork
+// (its timeoutMs parameter is gone and is ignored on load). Hidden from the add-node menu.
+FUNCTION_BLOCK Node_ExecuteNeuralNetwork_Async EXTENDS Node_ExecuteNeuralNetwork
 ]]></Declaration>
     <Implementation>
       <ST><![CDATA[]]></ST>
     </Implementation>
-    <Method Name="Clone" Id="{2bf7a415-4dee-42e3-9cf3-fa30b2f9aa99}">
+    <Method Name="Clone" Id="{03547396-0629-41ba-aafb-11e3a3e8cfd0}">
       <Declaration><![CDATA[METHOD PUBLIC Clone : I_Node
 VAR
 	pNode : POINTER TO Node_ExecuteNeuralNetwork_Async;
@@ -53,11 +20,10 @@ END_VAR
 ]]></Declaration>
       <Implementation>
         <ST><![CDATA[pNode := __NEW(Node_ExecuteNeuralNetwork_Async);
-pNode^.Initialize(_worker);
 Clone := pNode^;]]></ST>
       </Implementation>
     </Method>
-    <Method Name="FB_init" Id="{8db3a004-5e99-43ef-bfbb-db1699952063}">
+    <Method Name="FB_init" Id="{391b9ff6-ca95-4f3f-a145-ba3bd625bcbc}">
       <Declaration><![CDATA[METHOD FB_init : BOOL
 VAR_INPUT
 	bInitRetains : BOOL; // if TRUE, the retain variables are initialized (warm start / cold start)
@@ -65,280 +31,8 @@ VAR_INPUT
 END_VAR
 ]]></Declaration>
       <Implementation>
-        <ST><![CDATA[AddInput('ipNeuralNetwork', ipNeuralNetwork);
-AddInput('ipSrcImage', ipSrcImage);
-AddInput('hrPrev', hrPrev);
-AddParameter('outputNames', outputNames);
-AddParameter('nInputChannels', nInputChannels);
-AddOutput('ipDestImages', ipDestImages);
-AddOutput('ipDestImage', ipDestImage);
-AddOutput('executionTimeMs', executionTimeMs);
-AddOutput('hresult', hresult);]]></ST>
-      </Implementation>
-    </Method>
-    <Method Name="FB_exit" Id="{4e94c587-83e0-43c6-a45e-87877fecf28b}">
-      <Declaration><![CDATA[METHOD FB_exit : BOOL
-VAR_INPUT
-	bInCopyCode : BOOL; // if TRUE, the exit method is called for exiting an instance that is copied afterwards (online change).
-END_VAR
-]]></Declaration>
-      <Implementation>
-        <ST><![CDATA[IF bInCopyCode THEN
-	RETURN;
-END_IF
-// AsyncNode's FB_exit cancels a wait, which abandons the job; this is what is left
-ReleaseJob();
-ClearOutputs();]]></ST>
-      </Implementation>
-    </Method>
-    <Method Name="Initialize" Id="{4e63b47f-dc20-43ca-8f1b-5f7495830c36}">
-      <Declaration><![CDATA[METHOD PUBLIC Initialize
-VAR_INPUT
-	Worker : I_NeuralNetworkWorker; // 0: the node fails with 'This PLC has no model task'
-END_VAR
-]]></Declaration>
-      <Implementation>
-        <ST><![CDATA[// the pack's prototype gets the worker here, and each Clone passes it on
-_worker := Worker;]]></ST>
-      </Implementation>
-    </Method>
-    <Method Name="OnStart" Id="{cf73f233-95ef-4abe-8b23-cf0d3169d917}">
-      <Declaration><![CDATA[METHOD PROTECTED OnStart : E_AsyncResult
-VAR
-	hr : HRESULT;
-	channels : UDINT;
-	channelsMatch : BOOL;
-END_VAR
-]]></Declaration>
-      <Implementation>
-        <ST><![CDATA[ReleaseJob();
-ClearOutputs();
-executionTimeMs.Value := 0;
-hresult.Value := S_OK;
-IF FAILED(hrPrev.Value) THEN
-	hresult.Value := hrPrev.Value; // as any vision node: pass the earlier failure on, run nothing
-	OnStart := E_AsyncResult.DONE;
-	RETURN;
-END_IF
-IF _worker = 0 THEN
-	OnStart := Fail('This PLC has no model task: call a NeuralNetworkWorker from a slower task (see docs)');
-	RETURN;
-END_IF
-IF NOT ipNeuralNetwork.IsValid THEN
-	OnStart := Fail('No model loaded');
-	RETURN;
-END_IF
-IF NOT ipSrcImage.IsValid THEN
-	OnStart := Fail('ipSrcImage must contain an image');
-	RETURN;
-END_IF
-// a wrong channel count makes OpenCV throw inside the inference
-channels := TensorChannelCount(Image := ipSrcImage.Value, Wanted := nInputChannels.Value, Matches => channelsMatch);
-IF NOT channelsMatch THEN
-	OnStart := Fail(CONCAT(CONCAT(CONCAT(CONCAT('The model wants ', UDINT_TO_STRING(nInputChannels.Value)), ' channels; ipSrcImage has '), UDINT_TO_STRING(channels)), ' (use MatchChannels)'));
-	RETURN;
-END_IF
-hr := F_VN_CopyImage(ipSrcImage := ipSrcImage.Value, ipDestImage := jobImage, hrPrev := S_OK);
-IF FAILED(hr) THEN
-	hresult.Value := hr;
-	ReleaseJob();
-	OnStart := Fail(CONCAT('Could not copy the input image, error 16#', HresultToHex(hr)));
-	RETURN;
-END_IF
-hr := BuildOutputNames();
-IF FAILED(hr) THEN
-	hresult.Value := hr;
-	ReleaseJob();
-	OnStart := Fail(CONCAT('Could not build the list of outputNames, error 16#', HresultToHex(hr)));
-	RETURN;
-END_IF
-OnStart := Submit();]]></ST>
-      </Implementation>
-    </Method>
-    <Method Name="OnPoll" Id="{4e0ab6fc-14a5-43d7-afd8-7d37cd64fb5c}">
-      <Declaration><![CDATA[METHOD PROTECTED OnPoll : E_AsyncResult
-VAR
-	outputs : ITcVnContainer;
-	result : HRESULT;
-	timeMs : REAL;
-	reason : T_MAXSTRING;
-END_VAR
-]]></Declaration>
-      <Implementation>
-        <ST><![CDATA[IF NOT submitted THEN
-	OnPoll := Submit(); // another node's job holds the worker
-	RETURN;
-END_IF
-IF _worker.TryCollect(Ticket := ticket, Outputs => outputs, Result => result, ExecutionTimeMs => timeMs, Reason => reason) THEN
-	submitted := FALSE;
-	ticket := 0;
-	hresult.Value := result;
-	executionTimeMs.Value := timeMs;
-	IF reason <> '' OR FAILED(result) THEN
-		IF outputs <> 0 THEN
-			outputs.TcRelease();
-		END_IF
-		IF reason = '' THEN
-			reason := CONCAT('Inference failed, error 16#', HresultToHex(result));
-		END_IF
-		OnPoll := Fail(reason);
-		RETURN;
-	END_IF
-	TakeOutputs(outputs);
-	OnPoll := E_AsyncResult.DONE;
-	RETURN;
-END_IF
-IF _worker.IsQueued(ticket) AND _worker.Cycles = cyclesAtSubmit AND pickupTimer.ElapsedMs() >= PICKUP_LIMIT_MS THEN
-	OnPoll := Fail('The model task is not running: nothing calls NeuralNetworkWorker.CyclicCall');
-	RETURN;
-END_IF
-OnPoll := E_AsyncResult.BUSY;]]></ST>
-      </Implementation>
-    </Method>
-    <Method Name="OnCancel" Id="{53de34b3-5a7c-471c-97b1-3053e85c3588}">
-      <Declaration><![CDATA[METHOD PROTECTED OnCancel
-]]></Declaration>
-      <Implementation>
-        <ST><![CDATA[// timed out, stopped or disposed: the worker releases the result whenever it arrives
-IF submitted THEN
-	_worker.Abandon(ticket);
-END_IF
-submitted := FALSE;
-ticket := 0;
-ReleaseJob();]]></ST>
-      </Implementation>
-    </Method>
-    <Method Name="Submit" Id="{a175ce53-32e8-4d38-9760-1b1818d74695}">
-      <Declaration><![CDATA[METHOD PRIVATE Submit : E_AsyncResult
-]]></Declaration>
-      <Implementation>
-        <ST><![CDATA[IF _worker.TrySubmit(
-	Network := ipNeuralNetwork.Value,
-	Image := jobImage,
-	OutputNames := jobOutputNames,
-	Ticket => ticket) THEN
-	submitted := TRUE;
-	ReleaseJob(); // the worker holds its own references now
-	cyclesAtSubmit := _worker.Cycles;
-	pickupTimer.Start();
-END_IF
-Submit := E_AsyncResult.BUSY;]]></ST>
-      </Implementation>
-    </Method>
-    <Method Name="BuildOutputNames" Id="{2c6864e2-9b52-4d8b-91f9-52a2bc62ed7e}">
-      <Declaration><![CDATA[METHOD PRIVATE BuildOutputNames : HRESULT
-VAR
-	rest : T_MAXSTRING;
-	name : T_MAXSTRING;
-	split : INT;
-	comma : INT;
-	nameContainer : ITcVnContainer;
-END_VAR
-]]></Declaration>
-      <Implementation>
-        <ST><![CDATA[// 'logits;pred_boxes' -> a ContainerType_Vector_String_SINT; empty leaves 0 (every output)
-IF outputNames.Value = '' THEN
-	RETURN;
-END_IF
-BuildOutputNames := F_VN_CreateContainer(
-	ipContainer := jobOutputNames,
-	nTypeGuid := ContainerType_Vector_String_SINT,
-	nElementNum := 0,
-	hrPrev := S_OK);
-rest := outputNames.Value;
-WHILE rest <> '' AND SUCCEEDED(BuildOutputNames) DO
-	// ';' or ',' separates names; spaces around a name are dropped
-	split := FIND(rest, ';');
-	comma := FIND(rest, ',');
-	IF comma > 0 AND (split = 0 OR comma < split) THEN
-		split := comma;
-	END_IF
-	IF split = 0 THEN
-		name := rest;
-		rest := '';
-	ELSE
-		name := LEFT(rest, split - 1);
-		rest := DELETE(rest, split, 1);
-	END_IF
-	WHILE LEFT(name, 1) = ' ' DO
-		name := DELETE(name, 1, 1);
-	END_WHILE
-	WHILE RIGHT(name, 1) = ' ' DO
-		name := LEFT(name, LEN(name) - 1);
-	END_WHILE
-	IF name <> '' THEN
-		BuildOutputNames := F_VN_CreateContainerFromArray(
-			pData := ADR(name),
-			ipContainer := nameContainer,
-			nTypeGuid := ContainerType_String_SINT,
-			nElementNum := INT_TO_ULINT(LEN(name)),
-			hrPrev := BuildOutputNames);
-		BuildOutputNames := F_VN_AppendToContainer_ITcVnContainer(
-			ipElement := nameContainer,
-			ipContainer := jobOutputNames,
-			hrPrev := BuildOutputNames);
-		IF nameContainer <> 0 THEN
-			nameContainer.TcRelease();
-			nameContainer := 0;
-		END_IF
-	END_IF
-END_WHILE]]></ST>
-      </Implementation>
-    </Method>
-    <Method Name="TakeOutputs" Id="{1c077a61-2624-4999-8af0-c6a3f33f4820}">
-      <Declaration><![CDATA[METHOD PRIVATE TakeOutputs
-VAR_INPUT
-	Outputs : ITcVnContainer; // owned reference, handed on to ipDestImages
-END_VAR
-VAR
-	hr : HRESULT;
-END_VAR
-]]></Declaration>
-      <Implementation>
-        <ST><![CDATA[ClearOutputs();
-ipDestImages.Value := Outputs;
-IF Outputs <> 0 THEN
-	// the first output on its own, for single-output models; its own reference
-	hr := F_VN_GetAt_ITcVnImage(ipContainer := Outputs, ipElement := ipDestImage.Value, nIndex := 0, hrPrev := S_OK);
-END_IF]]></ST>
-      </Implementation>
-    </Method>
-    <Method Name="ClearOutputs" Id="{9d873a65-8e3a-4dd1-9178-4ea4a1398dcc}">
-      <Declaration><![CDATA[METHOD PRIVATE ClearOutputs
-]]></Declaration>
-      <Implementation>
-        <ST><![CDATA[IF ipDestImages.Value <> 0 THEN
-	ipDestImages.Value.TcRelease();
-	ipDestImages.Value := 0;
-END_IF
-IF ipDestImage.Value <> 0 THEN
-	ipDestImage.Value.TcRelease();
-	ipDestImage.Value := 0;
-END_IF]]></ST>
-      </Implementation>
-    </Method>
-    <Method Name="ReleaseJob" Id="{632b8845-a6c3-4b78-95c9-5946935afbc0}">
-      <Declaration><![CDATA[METHOD PRIVATE ReleaseJob
-]]></Declaration>
-      <Implementation>
-        <ST><![CDATA[IF jobImage <> 0 THEN
-	jobImage.TcRelease();
-	jobImage := 0;
-END_IF
-IF jobOutputNames <> 0 THEN
-	jobOutputNames.TcRelease();
-	jobOutputNames := 0;
-END_IF]]></ST>
-      </Implementation>
-    </Method>
-    <Method Name="HresultToHex" Id="{0aca967a-f67c-4893-8b5f-8c9256a0e983}">
-      <Declaration><![CDATA[METHOD PRIVATE HresultToHex : STRING(8)
-VAR_INPUT
-	Hr : HRESULT;
-END_VAR
-]]></Declaration>
-      <Implementation>
-        <ST><![CDATA[HresultToHex := DWORD_TO_HEXSTR(DINT_TO_DWORD(Hr), 8, FALSE);]]></ST>
+        <ST><![CDATA[// Node_ExecuteNeuralNetwork's FB_init has added the ports already
+THIS^.Metadatum.AddBoolAsMetadata('deprecated', TRUE);]]></ST>
       </Implementation>
     </Method>
   </POU>

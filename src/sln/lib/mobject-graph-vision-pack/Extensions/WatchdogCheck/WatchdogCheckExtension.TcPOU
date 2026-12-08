@@ -6,6 +6,8 @@ VAR
 	watchdogAlarm : FunctionFailedAlarm(THIS^);
 	watchdogTimeInUs : _DINT(500000); // default
 	hResult : HRESULT;
+	_disabled : BOOL; // set by a node whose call ignores the watchdog (see Disable)
+	_started : BOOL; // Start called F_VN_StartRelWatchdog, so Stop has one to stop
 END_VAR
 ]]></Declaration>
     <Implementation>
@@ -31,12 +33,14 @@ END_VAR
 ]]></Declaration>
       <Implementation>
         <ST><![CDATA[watchdogAlarm.Clear();
+_started := FALSE;
 
-IF watchdogTimeInUs.Value = 0 THEN
+IF _disabled OR watchdogTimeInUs.Value = 0 THEN
 	RETURN;
 END_IF
 
-hResult := F_VN_StartRelWatchdog(watchdogTimeInUs.Value, S_OK);]]></ST>
+hResult := F_VN_StartRelWatchdog(watchdogTimeInUs.Value, S_OK);
+_started := TRUE;]]></ST>
       </Implementation>
     </Method>
     <Method Name="Stop" Id="{1d99623e-567c-0206-29ce-9507611054ae}">
@@ -45,12 +49,28 @@ VAR_INPUT
 END_VAR
 ]]></Declaration>
       <Implementation>
-        <ST><![CDATA[hresult := F_VN_StopWatchdog(
+        <ST><![CDATA[// nothing was started (watchdogTimeInUs 0, or disabled): F_VN_StopWatchdog would fail with OUTOFRANGE
+// (16#734) and raise a false alarm
+IF NOT _started THEN
+	RETURN;
+END_IF
+_started := FALSE;
+hresult := F_VN_StopWatchdog(
 	hrStartWatchdog := hresult);
 
 IF FAILED(hresult) THEN
 	watchdogAlarm.Raise('Watchdog', hresult);
 END_IF]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="Disable" Id="{34621f68-6285-4c21-99f5-fa0e2169b720}">
+      <Declaration><![CDATA[METHOD PUBLIC Disable
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[// For a node whose Tc3_Vision call ignores the watchdog (F_VN_ExecuteNeuralNetwork_MO runs to the end
+// and returns S_WATCHDOGTIMEOUT, 16#256). The watchdog then only aborts the calls made after it in the
+// same node. Disabled, it is never started, whatever watchdogTimeInUs says.
+_disabled := TRUE;]]></ST>
       </Implementation>
     </Method>
   </POU>

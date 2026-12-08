@@ -1,5 +1,26 @@
 # Changelog
 
+## v0.17.10-beta — ExecuteNeuralNetwork's ipDestImage is no longer empty after a slow model
+
+- fixed: with a model slower than the node's watchdog (`watchdogTimeInUs`, default 0.5 s), `ExecuteNeuralNetwork` returned hresult 16#256 (S_WATCHDOGTIMEOUT, a success code) and an empty `ipDestImage`, although `ipDestImages` held the output. `F_VN_ExecuteNeuralNetwork_MO` ignores the watchdog and runs to the end; the expired watchdog then aborted the `F_VN_GetAt_ITcVnImage` after it. On the dev PLC: Depth Anything V2 small, 4.2 s. The node now disables its watchdog (`WatchdogCheckExtension.Disable`, new), which also applies to the deprecated `ExecuteNeuralNetwork_Async`.
+- `ExecuteNeuralNetwork` no longer drops a failed `F_VN_GetAt_ITcVnImage`: its code becomes the node's `hresult`, and the node raises its alarm.
+- fixed: any vision node with `watchdogTimeInUs` 0 raised a false alarm, "Watchdog, Msg : OUTOFRANGE, Code : 16#734". `WatchdogCheckExtension.Start` started nothing, but `Stop` still called `F_VN_StopWatchdog`. Now `Stop` only stops a watchdog that `Start` started.
+- libTest references 0.17.10.
+
+## v0.17.9-beta — neural networks run as a plain blocking call; the model task is gone
+
+- removed: `NeuralNetworkWorker`, `I_NeuralNetworkWorker`, `NeuralNetworkExecutor`, `I_NeuralNetworkExecutor`, `E_NeuralNetworkJobState` and `VisionPack.UseNeuralNetworkWorker` (Ben, 2026-12-07). A graph is now fully self-contained, with no project task or helper to set up. The worker bought no responsiveness: while any task of the PLC project is mid-cycle, every ADS call to the runtime waits until the cycle ends, so a 4.3 s NnTask cycle held the editor's poll exactly as long as an inline call did. On real-time hardware, TwinCAT's job pools already spread a long Vision call.
+- new node `Vision/Neural Network/ExecuteNeuralNetwork` (a VisionNode, synchronous). It calls `F_VN_ExecuteNeuralNetwork_MO` inline and keeps what made the async node useful:
+  - `outputNames`, names separated by ';' or ',' (empty: every unconnected output);
+  - `ipDestImages`, plus `ipDestImage` for the first output;
+  - `executionTimeMs`;
+  - `nInputChannels`, checked before the call;
+  - the `__TRY`/`__CATCH` guard and the `hrPrev` handling (from VisionNode).
+  There's no `timeoutMs`: a blocking call can't be stopped part way.
+- `Vision/Neural Network/ExecuteNeuralNetwork_Async` stays registered as deprecated, with the same synchronous implementation, so dev graphs saved with it still load. It's hidden from the add-node menu. Its old `timeoutMs` parameter is ignored on load.
+- `F_VN_ExecuteNeuralNetwork`, `_SO` and `_MO` are unchanged.
+- libTest: the worker and async suites are removed, and `ExecuteNeuralNetwork_TestSuite` is new. It covers no model (precheck, INVALIDPARM), how `outputNames` is split, a failed `hrPrev`, the exception guard, and the deprecated name. The helper-node precheck tests move to `NeuralNetworkHelperNodes_TestSuite`. libTest references 0.17.9.
+
 ## v0.17.8-beta — a failed precheck never reports S_OK
 
 - a node whose precheck fails now sets `hresult` to INVALIDPARM (16#9811070B, what Tc3_Vision returns for an invalid input) instead of leaving it at S_OK. Its precheck alarm stays red and the nodes fed by it are still skipped. The rule is now the same everywhere: a node that didn't succeed never reports S_OK.

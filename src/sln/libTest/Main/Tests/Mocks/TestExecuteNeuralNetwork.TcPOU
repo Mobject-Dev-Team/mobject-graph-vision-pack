@@ -1,0 +1,78 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.18">
+  <POU Name="TestExecuteNeuralNetwork" Id="{24ab2f10-4f94-45ff-a032-12dc1aeca579}" SpecialFunc="None">
+    <Declaration><![CDATA[{attribute 'linkalways'}
+{attribute 'no_explicit_call' := 'This FB is a CLASS and must be accessed using methods or properties'}
+{attribute 'enable_dynamic_creation'}
+// Node_ExecuteNeuralNetwork with setters and getters, so a test can run it without a graph.
+// throwException replaces the call with a divide by zero (and skips the precheck), to test that
+// VisionNode's guard catches an exception thrown inside this node's call.
+FUNCTION_BLOCK TestExecuteNeuralNetwork EXTENDS Node_ExecuteNeuralNetwork
+VAR
+	throwException : BOOL;
+	calls : DINT;
+	zero : DINT;
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[]]></ST>
+    </Implementation>
+    <Method Name="SetOutputNames" Id="{f8350387-5ff9-4740-b826-401bae84337b}">
+      <Declaration><![CDATA[METHOD PUBLIC SetOutputNames
+VAR_INPUT
+	Value : STRING;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[outputNames.Value := Value;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="SetThrowException" Id="{aab359bd-b57c-4e14-899c-5b1104a6f602}">
+      <Declaration><![CDATA[METHOD PUBLIC SetThrowException
+VAR_INPUT
+	Value : BOOL;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[throwException := Value;]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="PreExecutionCheck" Id="{cbc92417-22c9-4aa4-a4c4-a49b8abbae6f}">
+      <Declaration><![CDATA[METHOD PUBLIC PreExecutionCheck
+VAR_INPUT
+	Check : I_PreExecutionChecks;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[IF throwException THEN
+	RETURN; // let the call run, so it can throw
+END_IF
+SUPER^.PreExecutionCheck(Check);]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="OnExecute" Id="{e2fd9d13-d64e-466b-a66b-d15fc227f63a}">
+      <Declaration><![CDATA[METHOD PROTECTED OnExecute
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[IF throwException THEN
+	zero := 0;
+	calls := calls / zero; // a PLC exception, as a Tc3_Vision library exception would be
+	RETURN;
+END_IF
+SUPER^.OnExecute();]]></ST>
+      </Implementation>
+    </Method>
+    <Property Name="Result" Id="{d01d9b6a-ae38-4fe8-9279-94e7b2e072ad}">
+      <Declaration><![CDATA[PROPERTY PUBLIC Result : HRESULT
+]]></Declaration>
+      <Get Name="Get" Id="{d9691641-682b-4ac4-81a7-eeec1b877e31}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[Result := hresult.Value;]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
+  </POU>
+</TcPlcObject>
