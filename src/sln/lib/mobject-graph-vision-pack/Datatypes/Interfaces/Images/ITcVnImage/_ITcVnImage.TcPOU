@@ -239,57 +239,105 @@ VAR_INPUT
 	Serializer : I_Serializer;
 END_VAR
 VAR
-	result: HRESULT;
-	exportImageSize: ULINT;
+	result : HRESULT;
+	exportImageSize : ULINT;
+	documentSize : ULINT; // the status document once this image's base64 is in it
 	buffer : POINTER TO BYTE;
 	imageInfo : _TcVnImageInfo;
 END_VAR]]></Declaration>
       <Implementation>
         <ST><![CDATA[IF NOT (activeData <> 0) THEN
-	// no image available, so drop out.. need to add serialization?
+	// no image available
 	Serializer.AddNull();
 	RETURN;
 END_IF
 
 result := F_VN_ExportImageSize(ipImage:=activeData, nBufferSize:=exportImageSize, hrPrev:=result);
-
-IF FAILED(result) THEN
-	// export to bmp size failed, so drop out.. need to add serialization?
+IF FAILED(result) OR exportImageSize = 0 THEN
 	Serializer.AddNull();
-	RETURN;
-END_IF
-
-IF exportImageSize > DatatypeLimits.UDINT_MAX_VALUE THEN
-	// export is too big for __NEW, so drop out..
-	Serializer.AddNull();
-	RETURN;
-END_IF
-
-IF exportImageSize <= 0 THEN
-	// export is zero size, so drop out.. 
-	Serializer.AddNull();
-	RETURN;
-END_IF
-	
-buffer := __NEW(BYTE,ULINT_TO_UDINT(exportImageSize));
-result := F_VN_ExportImage(ipImage:=activeData, pBuffer:=buffer, nBufferSize:=exportImageSize, hrPrev:=result);
-
-IF FAILED(result) THEN
-	// export to bmp failed, so drop out.. 
-	Serializer.AddNull();
-	__DELETE(buffer);
 	RETURN;
 END_IF
 
 activeData.GetImageInfo(imageInfo.value);
 
+// Every Display goes into one status document, and the router memory for it is not ours to
+// check after the call: FB_JsonSaxWriter.AddBase64 throws an STL exception when its buffer can't
+// grow, which stops the PLC. So an image that would take the document past the setting, or that
+// the router has no room for now, is sent as {imageInfo, omitted} with no imageData.
+documentSize := UDINT_TO_ULINT(Serializer.GetSerializedDataLength()) + ((exportImageSize + 2) / 3) * 4;
+IF exportImageSize > DINT_TO_ULINT(DatatypeLimits.DINT_MAX_VALUE) // AddBase64 takes a DINT length
+	OR_ELSE documentSize > UDINT_TO_ULINT(VisionPackSettings.MaxStatusImageBytes)
+	OR_ELSE NOT RouterHasRoomFor(documentSize) THEN
+	SerializeOmitted(Serializer, imageInfo);
+	RETURN;
+END_IF
+
+buffer := __NEW(BYTE, ULINT_TO_UDINT(exportImageSize));
+IF buffer = 0 THEN
+	SerializeOmitted(Serializer, imageInfo);
+	RETURN;
+END_IF
+
+result := F_VN_ExportImage(ipImage:=activeData, pBuffer:=buffer, nBufferSize:=exportImageSize, hrPrev:=result);
+IF FAILED(result) THEN
+	__DELETE(buffer);
+	Serializer.AddNull();
+	RETURN;
+END_IF
+
 Serializer.StartObject();
-Serializer.AddKeyObject('imageInfo',imageInfo);
+Serializer.AddKeyObject('imageInfo', imageInfo);
 Serializer.AddKey('imageData');
-Serializer.AddBase64(buffer,ULINT_TO_DINT(exportImageSize));
+Serializer.AddBase64(buffer, ULINT_TO_DINT(exportImageSize));
 Serializer.EndObject();
 
 __DELETE(buffer);]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="SerializeOmitted" Id="{dd9ff61b-f0e6-4bfc-ad78-2ae72e0467f2}" FolderPath="Customize\">
+      <Declaration><![CDATA[METHOD PRIVATE SerializeOmitted
+VAR_INPUT
+	Serializer : I_Serializer;
+	ImageInfo : I_Serializable; // the original image's _TcVnImageInfo
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[// The original image's info, so the editor can say what wasn't shown.
+Serializer.StartObject();
+Serializer.AddKeyObject('imageInfo', ImageInfo);
+Serializer.AddKeyString('omitted', 'too large');
+Serializer.EndObject();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="RouterHasRoomFor" Id="{1599b7e0-4623-4b3a-8fc8-f3cda98ba9d8}" FolderPath="Customize\">
+      <Declaration><![CDATA[METHOD PRIVATE RouterHasRoomFor : BOOL
+VAR_INPUT
+	DocumentBytes : ULINT; // the status document once this image's base64 is in it
+END_VAR
+VAR
+	probeBytes : ULINT;
+	probe : POINTER TO BYTE;
+END_VAR
+VAR CONSTANT
+	PROBE_FROM_BYTES : ULINT := 16 * 1024 * 1024; // below this the document is too small to matter
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[// A test allocation, freed at once. The document's buffer can need twice its size while it grows,
+// and the RPC response then copies it twice more, so ask for a single block of 4x. This measures
+// the router now, inside the pass; FB_GetRouterStatusInfo answers cycles later, from before it.
+probeBytes := DocumentBytes * 4;
+IF probeBytes < PROBE_FROM_BYTES THEN
+	RouterHasRoomFor := TRUE;
+	RETURN;
+END_IF
+IF probeBytes > UDINT_TO_ULINT(DatatypeLimits.UDINT_MAX_VALUE) THEN
+	RETURN;
+END_IF
+probe := __NEW(BYTE, ULINT_TO_UDINT(probeBytes));
+IF probe = 0 THEN
+	RETURN;
+END_IF
+__DELETE(probe);
+RouterHasRoomFor := TRUE;]]></ST>
       </Implementation>
     </Method>
     <Property Name="Size" Id="{81e68ae1-c9d8-0f2c-07e6-d2609b2e603e}" FolderPath="Core\">

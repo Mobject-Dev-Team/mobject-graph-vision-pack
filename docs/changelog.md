@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.17.11-beta — a large Display no longer stops the PLC
+
+- fixed: on production (9 Dec), a status with large Display images ran the router memory out inside `FB_JsonSaxWriter.AddBase64`. That throws an STL exception ("Memory allocation failed", 0xE8910102) which stops the PLC. `_ITcVnImage.SerializeWith` now sends an image as `{"imageInfo": <the original image's info>, "omitted": "too large"}`, with no `imageData`, when:
+  - the status document would go past `VisionPackSettings.MaxStatusImageBytes` (new, default 256 MB of base64), or
+  - the router has no room for it now: before a document of 4 MB or more, a single block of 4x the document's size is test-allocated and freed at once (the document can double while it grows, and the RPC response copies it twice). This measures the router inside the pass; `FB_GetRouterStatusInfo` answers cycles later, from before it, or
+  - the raw export is over the DINT length `AddBase64` takes, or its buffer can't be allocated (previously not checked).
+- The editor shows "Not shown: W×H image is too large for the PLC to send" (ui-vision-pack, Dev Cloud Bot). Images under the limits serialize exactly as before.
+- This stops the status step from being the one that throws. It does not reduce what a graph itself allocates: what used the other ~2.7 GB on 9 Dec is still being measured.
+- libTest: `TestSerializeWith_OverLimitIsOmitted`; libTest references 0.17.11.
+
 ## v0.17.10-beta — ExecuteNeuralNetwork's ipDestImage is no longer empty after a slow model
 
 - fixed: with a model slower than the node's watchdog (`watchdogTimeInUs`, default 0.5 s), `ExecuteNeuralNetwork` returned hresult 16#256 (S_WATCHDOGTIMEOUT, a success code) and an empty `ipDestImage`, although `ipDestImages` held the output. `F_VN_ExecuteNeuralNetwork_MO` ignores the watchdog and runs to the end; the expired watchdog then aborted the `F_VN_GetAt_ITcVnImage` after it. On the dev PLC: Depth Anything V2 small, 4.2 s. The node now disables its watchdog (`WatchdogCheckExtension.Disable`, new), which also applies to the deprecated `ExecuteNeuralNetwork_Async`.

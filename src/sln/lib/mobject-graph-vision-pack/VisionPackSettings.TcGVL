@@ -1,0 +1,13 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.13">
+  <GVL Name="VisionPackSettings" Id="{eab8ae31-be40-4138-b68c-343d1bc72998}">
+    <Declaration><![CDATA[// Settings a project may change at start-up, e.g. VisionPackSettings.MaxStatusImageBytes := 128 * 1024 * 1024;
+{attribute 'qualified_only'}
+VAR_GLOBAL
+	// The most base64 image data one status document may carry, in bytes. An image that would go
+	// past it is sent as {imageInfo, omitted} instead of its pixels. Default 256 MB.
+	MaxStatusImageBytes : UDINT := 268435456;
+END_VAR
+]]></Declaration>
+  </GVL>
+</TcPlcObject>
