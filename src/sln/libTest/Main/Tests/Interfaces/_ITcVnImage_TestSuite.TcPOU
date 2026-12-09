@@ -11,6 +11,7 @@ TestIsValidAfterImageAdded();
 TestSerializeTypeWith();
 TestSerializeWith_Empty();
 TestSerializeWith_Image_USINT();
+TestSerializeWith_OverLimitIsOmitted();
 //TestTryDeserializeFrom();]]></ST>
     </Implementation>
     <Method Name="TestIsValidAfterImageAdded" Id="{2dfffca0-9286-0072-1d73-41a09ce04ce4}">
@@ -111,6 +112,41 @@ AssertEquals_STRING(
 
 TEST_FINISHED();
 ]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestSerializeWith_OverLimitIsOmitted" Id="{7bdc5ea7-2506-4de4-9807-2322374776d2}">
+      <Declaration><![CDATA[METHOD PUBLIC TestSerializeWith_OverLimitIsOmitted
+VAR
+    _type : _ITcVnImage;
+    nWidth : UDINT := 4;
+    nHeight : UDINT := 4;
+    nChannelNum : UDINT := 1;
+	data : ARRAY [1..48] OF USINT;
+    serializer : JsonSerializer;
+    savedLimit : UDINT;
+    expected : STRING(500) := '{"imageInfo":{"nImageSize":16,"nWidth":4,"nHeight":4,"nXPadding":0,"nYPadding":0,"stPixelFormat":{"bSupported":true,"bSigned":false,"bPlanar":false,"bFloat":false,"nChannels":1,"ePixelEncoding":"TCVN_PE_NONE","ePixelPackMode":"TCVN_PPM_NONE","nElementSize":8,"nTotalSize":8}},"omitted":"too large"}';
+    actual : STRING(500);
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestSerializeWith_OverLimitIsOmitted');
+
+F_VN_CreateImageFromArray(pData := ADR(data), ipImage := _type.Value, nWidth := nWidth, nHeight := nHeight, ePixelType := ETcVnElementType.TCVN_ET_USINT, nChannelNum := nchannelNum, hrPrev := S_OK);
+
+// 16 bytes of pixels are 24 of base64, over a limit of 8
+savedLimit := VisionPackSettings.MaxStatusImageBytes;
+VisionPackSettings.MaxStatusImageBytes := 8;
+serializer.Reset();
+_type.SerializeWith(serializer);
+VisionPackSettings.MaxStatusImageBytes := savedLimit;
+serializer.TryGetSerializedData(ADR(actual), SIZEOF(actual));
+
+AssertEquals_STRING(
+    Expected := expected,
+    Actual := actual,
+    Message := 'An image over the status limit should be sent as imageInfo plus omitted, with no imageData.'
+);
+
+TEST_FINISHED();]]></ST>
       </Implementation>
     </Method>
     <Method Name="TestSerializeWith_Image_USINT" Id="{8af6f408-7dee-015d-33e3-72843e2a4629}">
