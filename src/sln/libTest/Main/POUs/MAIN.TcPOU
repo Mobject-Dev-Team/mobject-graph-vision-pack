@@ -97,6 +97,7 @@ VAR
     _ITcVnNeuralNetwork_TestSuite : _ITcVnNeuralNetwork_TestSuite;
     ExecuteNeuralNetwork_TestSuite : ExecuteNeuralNetwork_TestSuite;
     NeuralNetworkHelperNodes_TestSuite : NeuralNetworkHelperNodes_TestSuite;
+    DrawComponentsLabelGuard_TestSuite : DrawComponentsLabelGuard_TestSuite;
 	
 END_VAR
 ]]></Declaration>

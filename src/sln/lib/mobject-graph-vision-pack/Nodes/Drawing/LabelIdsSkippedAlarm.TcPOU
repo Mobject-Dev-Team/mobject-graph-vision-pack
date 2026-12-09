@@ -1,0 +1,67 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.15">
+  <POU Name="LabelIdsSkippedAlarm" Id="{164a8599-e493-4c6c-9396-a58070eb1623}" SpecialFunc="None">
+    <Declaration><![CDATA[{attribute 'linkalways'} 
+{attribute 'no_explicit_call' := 'This FB is a CLASS and must be accessed using methods or properties'}
+{attribute 'enable_dynamic_creation'}
+// Raised by DrawComponents(Exp) when bShowLabelID is set but the label image has more labels than
+// nMaxLabelIds: the components are drawn in colour without their IDs, which would hold the PLC for
+// minutes. A warning; the node still succeeds. See LabelIdsWithinLimit.
+FUNCTION_BLOCK PUBLIC LabelIdsSkippedAlarm EXTENDS Alarm
+VAR
+	state : (CLEARED, RAISED);
+	_reason : T_MAXSTRING;
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[]]></ST>
+    </Implementation>
+    <Property Name="Active" Id="{0775541b-4cca-46f2-b77b-2704e64f409e}">
+      <Declaration><![CDATA[PROPERTY Active : BOOL]]></Declaration>
+      <Get Name="Get" Id="{5d2c2414-46a2-4225-aafb-542ecbe66bfc}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[Active := state <> CLEARED;]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
+    <Method Name="Clear" Id="{1d844be4-6933-467f-88d8-6b25831151da}">
+      <Declaration><![CDATA[METHOD PUBLIC Clear
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[_reason := '';
+state := CLEARED;]]></ST>
+      </Implementation>
+    </Method>
+    <Property Name="Message" Id="{3b76129c-78ac-421a-9a15-874120c4a934}">
+      <Declaration><![CDATA[PROPERTY PUBLIC Message : T_MaxString]]></Declaration>
+      <Get Name="Get" Id="{597e7798-3476-48d3-829f-b783004df533}">
+        <Declaration><![CDATA[]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[Message := 'Too many labels to draw their IDs';]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
+    <Method Name="Raise" Id="{9e61ebb2-15fc-43c6-aa52-10bc28ac5fa4}">
+      <Declaration><![CDATA[METHOD PUBLIC Raise
+VAR_INPUT
+	Reason : T_MAXSTRING;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[_reason := Reason;
+state := RAISED;]]></ST>
+      </Implementation>
+    </Method>
+    <Property Name="Reason" Id="{cfb03e06-730b-4fcd-b85a-964e3c4262aa}">
+      <Declaration><![CDATA[PROPERTY Reason : T_MaxString]]></Declaration>
+      <Get Name="Get" Id="{2f5184f0-b9ef-402d-837e-e3a3e9722115}">
+        <Declaration><![CDATA[]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[Reason := _reason;]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
+  </POU>
+</TcPlcObject>
