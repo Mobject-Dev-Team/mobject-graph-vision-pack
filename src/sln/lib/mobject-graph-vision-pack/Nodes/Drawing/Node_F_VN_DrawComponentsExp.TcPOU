@@ -10,6 +10,8 @@ VAR
     nLabelID : _DINT(0);
     ipDestImage : _ITcVnImage;
     bShowLabelID : _BOOL(FALSE);
+	nMaxLabelIds : _UDINT(1000); // draw IDs only up to this many labels; 0 for no limit
+	labelIdsSkippedAlarm : LabelIdsSkippedAlarm(THIS^);
     aColor : _TcVnVector4_LREAL;
     nThickness : _DINT(1);
     fFontScale : _LREAL(1.0);
@@ -42,6 +44,7 @@ END_VAR
         <ST><![CDATA[AddInput('ipLabelImage', ipLabelImage);
 AddParameter('nLabelID', nLabelID);
 AddInput('bShowLabelID', bShowLabelID);
+AddParameter('nMaxLabelIds', nMaxLabelIds);
 AddInput('aColor', aColor);
 AddParameter('nThickness', nThickness);
 AddParameter('fFontScale', fFontScale);
@@ -51,15 +54,33 @@ AddOutput('hresult',hresult);
 ]]></ST>
       </Implementation>
     </Method>
-    <Method Name="OnExecute" Id="{a3d902c8-9116-0f2a-2cf5-f4cbf76c2e70}">
-      <Declaration><![CDATA[METHOD PROTECTED OnExecute
+    <Method Name="Execute" Id="{23ba0bce-453f-4623-8ef9-dac6ea0767e3}">
+      <Declaration><![CDATA[METHOD PUBLIC Execute
 ]]></Declaration>
       <Implementation>
-        <ST><![CDATA[hresult.Value := F_VN_DrawComponentsExp(
+        <ST><![CDATA[// cleared on every pass, also when the call is skipped (hrPrev failed, precheck failed)
+labelIdsSkippedAlarm.Clear();
+SUPER^.Execute();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="OnExecute" Id="{a3d902c8-9116-0f2a-2cf5-f4cbf76c2e70}">
+      <Declaration><![CDATA[METHOD PROTECTED OnExecute
+VAR
+	showIds : BOOL;
+	labels : UDINT;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[showIds := bShowLabelID.Value;
+IF showIds AND_THEN NOT LabelIdsWithinLimit(LabelImage := ipLabelImage.Value, LabelID := nLabelID.Value, MaxLabelIds := nMaxLabelIds.Value, Labels => labels) THEN
+	showIds := FALSE;
+	labelIdsSkippedAlarm.Raise(CONCAT(CONCAT(CONCAT(UDINT_TO_STRING(labels), ' labels: label IDs not drawn (limit '), UDINT_TO_STRING(nMaxLabelIds.Value)), ')'));
+END_IF
+
+hresult.Value := F_VN_DrawComponentsExp(
 	ipLabelImage := ipLabelImage.Value,
     nLabelID := nLabelID.Value,
     ipDestImage := ipDestImage.Value,
-    bShowLabelID := bShowLabelID.Value,
+    bShowLabelID := showIds,
     aColor := aColor.Value,
     nThickness := nThickness.Value,
     fFontScale := fFontScale.Value,

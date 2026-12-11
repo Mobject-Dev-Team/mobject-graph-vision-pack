@@ -1,0 +1,39 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.18">
+  <POU Name="LabelIdsWithinLimit" Id="{e622b4ab-385d-4706-8798-7e5af543737a}" SpecialFunc="None">
+    <Declaration><![CDATA[// For F_VN_DrawComponents(Exp) with bShowLabelID: TRUE when the label image's IDs can be drawn
+// within MaxLabelIds. Drawing an ID costs about 5 ms per label at 2.5 MP (more on larger images),
+// the call ignores the watchdog, and it holds the whole PLC while it runs: on the dev PLC, 2274
+// labels took 11.5 s, and a 10 MP image held port 851 for up to two minutes.
+// Labels are numbered 1..N by F_VN_ConnectedComponents*, so the highest pixel value is the count.
+// TRUE without a check when only one component is drawn (LabelID >= 0), when MaxLabelIds is 0
+// (no limit), or when the highest label can't be read (the draw call then reports the problem).
+FUNCTION LabelIdsWithinLimit : BOOL
+VAR_INPUT
+	LabelImage : ITcVnImage;
+	LabelID : DINT; // the component to draw; negative for all of them
+	MaxLabelIds : UDINT; // 0 for no limit
+END_VAR
+VAR_OUTPUT
+	Labels : UDINT; // the highest label, when it was read
+END_VAR
+VAR
+	maxValue : TcVnVector4_LREAL;
+	position : TcVnPoint2_DINT;
+	hr : HRESULT;
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[LabelIdsWithinLimit := TRUE;
+Labels := 0;
+IF LabelID >= 0 OR MaxLabelIds = 0 OR LabelImage = 0 THEN
+	RETURN;
+END_IF
+hr := F_VN_MaxPixelValue(ipImage := LabelImage, aMaxValue := maxValue, aPosition := position, hrPrev := S_OK);
+IF FAILED(hr) OR maxValue[0] < 0 THEN
+	RETURN;
+END_IF
+Labels := LREAL_TO_UDINT(maxValue[0]);
+LabelIdsWithinLimit := Labels <= MaxLabelIds;]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

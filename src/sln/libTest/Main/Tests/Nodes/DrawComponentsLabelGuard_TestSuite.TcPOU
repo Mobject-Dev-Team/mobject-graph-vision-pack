@@ -1,0 +1,89 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.18">
+  <POU Name="DrawComponentsLabelGuard_TestSuite" Id="{c7000c27-e3b6-4620-8eb8-17077a3ce38d}" SpecialFunc="None">
+    <Declaration><![CDATA[// vision 0.17.12: DrawComponents(Exp) draws label IDs only up to nMaxLabelIds (LabelIdsWithinLimit).
+FUNCTION_BLOCK DrawComponentsLabelGuard_TestSuite EXTENDS TcUnit.FB_TestSuite
+VAR
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[TestMoreLabelsThanTheLimit();
+TestLabelsWithinTheLimit();
+TestOneComponentIsNotChecked();
+TestZeroMeansNoLimit();]]></ST>
+    </Implementation>
+    <Method Name="TestMoreLabelsThanTheLimit" Id="{f548dc07-7119-4394-adc4-21b70f1dc908}">
+      <Declaration><![CDATA[METHOD PUBLIC TestMoreLabelsThanTheLimit
+VAR
+	labels : ITcVnImage;
+	data : ARRAY [1..16] OF UINT := [0, 1, 1, 0, 2, 2, 0, 3, 0, 4, 4, 0, 5, 0, 0, 0]; // labels 1..5
+	count : UDINT;
+	result : BOOL;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestMoreLabelsThanTheLimit');
+
+F_VN_CreateImageFromArray(pData := ADR(data), ipImage := labels, nWidth := 4, nHeight := 4, ePixelType := ETcVnElementType.TCVN_ET_UINT, nChannelNum := 1, hrPrev := S_OK);
+result := LabelIdsWithinLimit(LabelImage := labels, LabelID := -1, MaxLabelIds := 3, Labels => count);
+AssertFalse(Condition := result, Message := '5 labels are over a limit of 3');
+AssertEquals_UDINT(Expected := 5, Actual := count, Message := 'the highest label is the count');
+IF labels <> 0 THEN labels.TcRelease(); labels := 0; END_IF
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestLabelsWithinTheLimit" Id="{60a2d2ad-7830-47c5-9992-920f03b6fccd}">
+      <Declaration><![CDATA[METHOD PUBLIC TestLabelsWithinTheLimit
+VAR
+	labels : ITcVnImage;
+	data : ARRAY [1..16] OF UINT := [0, 1, 1, 0, 2, 2, 0, 3, 0, 4, 4, 0, 5, 0, 0, 0]; // labels 1..5
+	count : UDINT;
+	result : BOOL;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestLabelsWithinTheLimit');
+
+F_VN_CreateImageFromArray(pData := ADR(data), ipImage := labels, nWidth := 4, nHeight := 4, ePixelType := ETcVnElementType.TCVN_ET_UINT, nChannelNum := 1, hrPrev := S_OK);
+result := LabelIdsWithinLimit(LabelImage := labels, LabelID := -1, MaxLabelIds := 5, Labels => count);
+AssertTrue(Condition := result, Message := '5 labels are within a limit of 5');
+AssertEquals_UDINT(Expected := 5, Actual := count, Message := 'the highest label is the count');
+IF labels <> 0 THEN labels.TcRelease(); labels := 0; END_IF
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestOneComponentIsNotChecked" Id="{7af61d47-4601-4c07-8f9b-0270ab9a7400}">
+      <Declaration><![CDATA[METHOD PUBLIC TestOneComponentIsNotChecked
+VAR
+	labels : ITcVnImage;
+	data : ARRAY [1..16] OF UINT := [0, 1, 1, 0, 2, 2, 0, 3, 0, 4, 4, 0, 5, 0, 0, 0]; // labels 1..5
+	count : UDINT;
+	result : BOOL;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestOneComponentIsNotChecked');
+
+F_VN_CreateImageFromArray(pData := ADR(data), ipImage := labels, nWidth := 4, nHeight := 4, ePixelType := ETcVnElementType.TCVN_ET_UINT, nChannelNum := 1, hrPrev := S_OK);
+result := LabelIdsWithinLimit(LabelImage := labels, LabelID := 2, MaxLabelIds := 1, Labels => count);
+AssertTrue(Condition := result, Message := 'drawing one component draws one ID');
+IF labels <> 0 THEN labels.TcRelease(); labels := 0; END_IF
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestZeroMeansNoLimit" Id="{36996095-bd66-400f-9830-9bd384ddcd84}">
+      <Declaration><![CDATA[METHOD PUBLIC TestZeroMeansNoLimit
+VAR
+	labels : ITcVnImage;
+	data : ARRAY [1..16] OF UINT := [0, 1, 1, 0, 2, 2, 0, 3, 0, 4, 4, 0, 5, 0, 0, 0]; // labels 1..5
+	count : UDINT;
+	result : BOOL;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestZeroMeansNoLimit');
+
+F_VN_CreateImageFromArray(pData := ADR(data), ipImage := labels, nWidth := 4, nHeight := 4, ePixelType := ETcVnElementType.TCVN_ET_UINT, nChannelNum := 1, hrPrev := S_OK);
+result := LabelIdsWithinLimit(LabelImage := labels, LabelID := -1, MaxLabelIds := 0, Labels => count);
+AssertTrue(Condition := result, Message := 'nMaxLabelIds 0 is no limit');
+IF labels <> 0 THEN labels.TcRelease(); labels := 0; END_IF
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+  </POU>
+</TcPlcObject>

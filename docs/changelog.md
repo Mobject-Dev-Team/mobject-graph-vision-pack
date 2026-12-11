@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.17.12-beta — DrawComponents no longer holds the PLC for minutes drawing label IDs
+
+- `F_VN_DrawComponents` and `F_VN_DrawComponentsExp` gain the parameter `nMaxLabelIds` (default 1000; 0 for no limit). With `bShowLabelID`, the node first reads the highest label with `F_VN_MaxPixelValue` (labels are numbered 1..N). When that's over the limit, the components are drawn in colour without IDs, and the node raises a warning alarm, "N labels: label IDs not drawn (limit 1000)". The node still succeeds.
+- Why: drawing an ID costs about 5 ms per label at 2.5 MP and more on larger images, the call ignores the watchdog, and it holds the whole PLC, all ADS for all users, while it runs. On the dev PLC (10 Dec), 2274 labels took 11.5 s, and a 10 MP image held port 851 for 92–116 s.
+- Drawing a single component (`nLabelID` >= 0) isn't checked.
+- New: `LabelIdsWithinLimit` (Functions/Checks) and `LabelIdsSkippedAlarm`.
+- st-codegen 0.1.21 leaves `nMaxLabelIds` out of the generated `F_VN_DrawComponents*` call.
+- libTest: `DrawComponentsLabelGuard_TestSuite` (4 tests); libTest references 0.17.12.
+
 ## v0.17.11-beta — a large Display no longer stops the PLC
 
 - fixed: on production (9 Dec), a status with large Display images ran the router memory out inside `FB_JsonSaxWriter.AddBase64`. That throws an STL exception ("Memory allocation failed", 0xE8910102) which stops the PLC. `_ITcVnImage.SerializeWith` now sends an image as `{"imageInfo": <the original image's info>, "omitted": "too large"}`, with no `imageData`, when:
