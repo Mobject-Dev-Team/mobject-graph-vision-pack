@@ -151,7 +151,7 @@
     <LibraryReference Include="mobject-core,0.10.0,mobject">
       <Namespace>mobject_core</Namespace>
     </LibraryReference>
-    <LibraryReference Include="mobject-graph-vision-pack,0.17.12,mobject">
+    <LibraryReference Include="mobject-graph-vision-pack,0.17.13,mobject">
       <Namespace>mobject_graph_vision_pack</Namespace>
     </LibraryReference>
   </ItemGroup>
@@ -162,7 +162,7 @@
   </ItemGroup>
   <ItemGroup>
     <Folder Include="Tests\Nodes" />
-    <LibraryReference Include="mobject-graph,0.20.1,mobject">
+    <LibraryReference Include="mobject-graph,0.20.2,mobject">
       <Namespace>mobject_graph</Namespace>
     </LibraryReference>
   </ItemGroup>
