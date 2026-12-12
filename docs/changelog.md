@@ -7,6 +7,7 @@
   - MCP reported the node's outputs as not valid, so an AI client could throw the good image away;
   - in a deployed graph function block, any raised alarm counted as a fault, so the GFB's outputs went back to their defaults.
 - `NodeExceptionAlarm` and `PreExecutionCheckFailedAlarm` stay errors, and so does mobject-graph's `FunctionFailedAlarm`.
+- `nMaxLabelIds` carries a `description` in its blueprint metadata, so the catalog documents it like its Beckhoff neighbours (the API-doc index only covers Beckhoff's own parameters).
 - libTest: `TestSkippedIdsAlarmIsAWarning`; libTest references 0.17.13 and mobject-graph 0.20.2.
 
 ## v0.17.12-beta — DrawComponents no longer holds the PLC for minutes drawing label IDs
