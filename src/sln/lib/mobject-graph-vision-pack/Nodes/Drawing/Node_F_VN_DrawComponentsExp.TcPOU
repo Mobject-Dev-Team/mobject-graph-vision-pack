@@ -44,7 +44,7 @@ END_VAR
         <ST><![CDATA[AddInput('ipLabelImage', ipLabelImage);
 AddParameter('nLabelID', nLabelID);
 AddInput('bShowLabelID', bShowLabelID);
-AddParameter('nMaxLabelIds', nMaxLabelIds);
+AddParameter('nMaxLabelIds', nMaxLabelIds).AddStringAsMetadata('description', 'Most labels whose ID numbers are drawn. Above this, the labels are still coloured but their IDs are left out and the node raises a warning, because drawing thousands of IDs can hold the PLC for a long time. 0 = no limit.');
 AddInput('aColor', aColor);
 AddParameter('nThickness', nThickness);
 AddParameter('fFontScale', fFontScale);

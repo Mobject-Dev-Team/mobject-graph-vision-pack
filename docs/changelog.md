@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.17.13-beta — skipped label IDs are a warning, not a failure
+
+- references mobject-graph v0.20.2 (alarm severity) and mobject-graph-plc-pack v0.21.3.
+- `LabelIdsSkippedAlarm` (DrawComponents(Exp), "N labels: label IDs not drawn (limit 1000)") is now a warning: it overrides `Severity` to return `E_AlarmSeverity.WARNING`. The status sends `"severity":"warning"`. Before this, the alarm read as a failure:
+  - MCP reported the node's outputs as not valid, so an AI client could throw the good image away;
+  - in a deployed graph function block, any raised alarm counted as a fault, so the GFB's outputs went back to their defaults.
+- `NodeExceptionAlarm` and `PreExecutionCheckFailedAlarm` stay errors, and so does mobject-graph's `FunctionFailedAlarm`.
+- `nMaxLabelIds` carries a `description` in its blueprint metadata, so the catalog documents it like its Beckhoff neighbours (the API-doc index only covers Beckhoff's own parameters).
+- libTest: `TestSkippedIdsAlarmIsAWarning`; libTest references 0.17.13 and mobject-graph 0.20.2.
+
 ## v0.17.12-beta — DrawComponents no longer holds the PLC for minutes drawing label IDs
 
 - `F_VN_DrawComponents` and `F_VN_DrawComponentsExp` gain the parameter `nMaxLabelIds` (default 1000; 0 for no limit). With `bShowLabelID`, the node first reads the highest label with `F_VN_MaxPixelValue` (labels are numbered 1..N). When that's over the limit, the components are drawn in colour without IDs, and the node raises a warning alarm, "N labels: label IDs not drawn (limit 1000)". The node still succeeds.

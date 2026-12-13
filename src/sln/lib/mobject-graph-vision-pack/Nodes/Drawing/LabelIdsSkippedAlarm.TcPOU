@@ -6,7 +6,8 @@
 {attribute 'enable_dynamic_creation'}
 // Raised by DrawComponents(Exp) when bShowLabelID is set but the label image has more labels than
 // nMaxLabelIds: the components are drawn in colour without their IDs, which would hold the PLC for
-// minutes. A warning; the node still succeeds. See LabelIdsWithinLimit.
+// minutes. A warning (Severity): the node still succeeds and its image is valid, so it doesn't fault a
+// graph function block or count as a failure. See LabelIdsWithinLimit.
 FUNCTION_BLOCK PUBLIC LabelIdsSkippedAlarm EXTENDS Alarm
 VAR
 	state : (CLEARED, RAISED);
@@ -60,6 +61,17 @@ state := RAISED;]]></ST>
         <Declaration><![CDATA[]]></Declaration>
         <Implementation>
           <ST><![CDATA[Reason := _reason;]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
+    <Property Name="Severity" Id="{003d270b-284c-4601-9d72-48f0836146d4}">
+      <Declaration><![CDATA[PROPERTY PUBLIC Severity : E_AlarmSeverity]]></Declaration>
+      <Get Name="Get" Id="{58ace690-e0ed-4f2a-8daf-8d5049854792}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[Severity := E_AlarmSeverity.WARNING;]]></ST>
         </Implementation>
       </Get>
     </Property>

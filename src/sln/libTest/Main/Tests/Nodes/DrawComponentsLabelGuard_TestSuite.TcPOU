@@ -2,6 +2,7 @@
 <TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.18">
   <POU Name="DrawComponentsLabelGuard_TestSuite" Id="{c7000c27-e3b6-4620-8eb8-17077a3ce38d}" SpecialFunc="None">
     <Declaration><![CDATA[// vision 0.17.12: DrawComponents(Exp) draws label IDs only up to nMaxLabelIds (LabelIdsWithinLimit).
+// vision 0.17.13: the alarm it raises then is a warning; the pack's other alarms stay errors.
 FUNCTION_BLOCK DrawComponentsLabelGuard_TestSuite EXTENDS TcUnit.FB_TestSuite
 VAR
 END_VAR]]></Declaration>
@@ -9,7 +10,8 @@ END_VAR]]></Declaration>
       <ST><![CDATA[TestMoreLabelsThanTheLimit();
 TestLabelsWithinTheLimit();
 TestOneComponentIsNotChecked();
-TestZeroMeansNoLimit();]]></ST>
+TestZeroMeansNoLimit();
+TestSkippedIdsAlarmIsAWarning();]]></ST>
     </Implementation>
     <Method Name="TestMoreLabelsThanTheLimit" Id="{f548dc07-7119-4394-adc4-21b70f1dc908}">
       <Declaration><![CDATA[METHOD PUBLIC TestMoreLabelsThanTheLimit
@@ -82,6 +84,22 @@ F_VN_CreateImageFromArray(pData := ADR(data), ipImage := labels, nWidth := 4, nH
 result := LabelIdsWithinLimit(LabelImage := labels, LabelID := -1, MaxLabelIds := 0, Labels => count);
 AssertTrue(Condition := result, Message := 'nMaxLabelIds 0 is no limit');
 IF labels <> 0 THEN labels.TcRelease(); labels := 0; END_IF
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestSkippedIdsAlarmIsAWarning" Id="{e505241a-d7fb-4554-8f07-fbfe18bd2e92}">
+      <Declaration><![CDATA[METHOD PUBLIC TestSkippedIdsAlarmIsAWarning
+VAR
+	skipped : LabelIdsSkippedAlarm(0);
+	exception : NodeExceptionAlarm(0);
+	precheck : PreExecutionCheckFailedAlarm(0);
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestSkippedIdsAlarmIsAWarning');
+
+AssertTrue(Condition := skipped.Severity = E_AlarmSeverity.WARNING, Message := 'label IDs not drawn is a warning: the image is still valid');
+AssertTrue(Condition := exception.Severity = E_AlarmSeverity.ERROR, Message := 'a caught exception is an error');
+AssertTrue(Condition := precheck.Severity = E_AlarmSeverity.ERROR, Message := 'a failed precheck is an error');
 TEST_FINISHED();]]></ST>
       </Implementation>
     </Method>
