@@ -1698,6 +1698,17 @@ END_IF
 Serializer.EndArray();]]></ST>
       </Implementation>
     </Method>
+    <Method Name="ReleaseLocalCopy" Id="{bf68547f-d933-403d-85e2-2ac6dee951ad}" FolderPath="Customize\Private\">
+      <Declaration><![CDATA[METHOD PRIVATE ReleaseLocalCopy
+VAR_INPUT
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[// Only a container this instance owns: one it refers to (MakeReferenceTo) isn't ours to release.
+IF ADR(activeData) = ADR(localData) THEN
+	TryTcReleaseLocal();
+END_IF]]></ST>
+      </Implementation>
+    </Method>
     <Method Name="SerializeWith" Id="{8c39171b-b6bc-0e1b-005c-9497fee68eef}" FolderPath="Customize\">
       <Declaration><![CDATA[METHOD PUBLIC SerializeWith
 VAR_INPUT
@@ -1911,18 +1922,43 @@ VAR_INPUT
 END_VAR
 VAR
 	ipSrcContainer : I_InterfaceDatatype_ITcVnContainer;
+	ipSrc : ITcVnContainer; // the source's container, not a reference we hold
 	hresult : HRESULT;
+	elementNum : ULINT;
+	elementSize : ULINT;
+	exception : __SYSTEM.ExceptionCode;
+	threw : BOOL;
 END_VAR]]></Declaration>
       <Implementation>
         <ST><![CDATA[IF NOT __QUERYINTERFACE(Source, ipSrcContainer) THEN
 	RETURN;
 END_IF
 
-hresult := F_VN_CopyContainer(
-    ipSrcContainer := ipSrcContainer.Value,
-	ipDestContainer := Value,
-	hrPrev:= S_OK);
-    
+// As _ITcVnImage.TryCopyContentFrom: a Display copies through this every pass, outside any VisionNode,
+// and a Tc3_Vision copy throws rather than fails when the router runs out. The test covers the
+// elements themselves (a container of images holds interface pointers, so their pixels aren't
+// counted); the catch covers the rest. A refused copy leaves the Display empty (null).
+ipSrc := ipSrcContainer.Value;
+IF ipSrc <> 0 THEN
+	ipSrc.GetElementNum(elementNum);
+	ipSrc.GetElementSize(elementSize);
+	IF NOT RouterHasRoomForCopy(elementNum * elementSize) THEN
+		ReleaseLocalCopy();
+		RETURN;
+	END_IF
+END_IF
+
+__TRY
+	hresult := F_VN_CopyContainer(ipSrcContainer := ipSrc, ipDestContainer := Value, hrPrev := S_OK);
+__CATCH(exception)
+	threw := TRUE;
+__ENDTRY
+
+IF threw THEN
+	ReleaseLocalCopy();
+	RETURN;
+END_IF
+
 TryCopyContentFrom := SUCCEEDED(hresult);]]></ST>
       </Implementation>
     </Method>

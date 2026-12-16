@@ -19,7 +19,7 @@
     <Company>mobject</Company>
     <Released>false</Released>
     <Title>mobject-graph-vision-pack</Title>
-    <ProjectVersion>0.17.13</ProjectVersion>
+    <ProjectVersion>0.17.14</ProjectVersion>
     <DefaultNamespace>mobject-graph-vision-pack</DefaultNamespace>
     <Placeholder>mobject-graph-vision-pack</Placeholder>
     <Author>mobject dev team</Author>
@@ -781,6 +781,9 @@
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="Functions\Checks\LabelIdsWithinLimit.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Functions\Checks\RouterHasRoomForCopy.TcPOU">
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="Functions\Checks\ImagesHaveMatchingChannels.TcPOU">

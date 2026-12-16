@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.17.14-beta — a Display's copy no longer stops the PLC when the router is full
+
+- fixed: on production (16 Dec 10:42 UTC), a Display/ITcVnImage of a 3061×3919 RGB image (36 MB) stopped the PLC. The copy the Display makes each pass, `F_VN_CopyImage` in `_ITcVnImage.TryCopyContentFrom`, ran the router memory out and **threw** "Vision: Memory allocation failed" (0xE8A10102) instead of returning an HRESULT. Display (mobject-graph's `AnyInterfaceDisplayNode`) isn't a `VisionNode`, so the `__TRY` the nodes have since 0.17.4 didn't cover it.
+- `_ITcVnImage.TryCopyContentFrom` now, for a source of 4 MB or more:
+  - drops its previous copy first, so a copy never needs room for two;
+  - test-allocates the copy's size and, at the same time, `VisionPackSettings.DisplayCopyReserveBytes` more (new setting, default 64 MB: what is left for other tasks and the status), and frees both at once (`RouterHasRoomForCopy`, new). With no room it doesn't copy.
+  - In every case `F_VN_CopyImage` runs inside `__TRY`.
+- A copy that is refused or throws leaves the Display empty, and the status sends `{"imageInfo": <the source's info>, "omitted": "no memory to copy"}` (or `"copy threw 16#…"`). The editor shows "W×H … not sent (no memory to copy)" with no UI change. The next pass with room copies as usual. Smaller images copy exactly as before.
+- `_ITcVnContainer.TryCopyContentFrom` gets the same treatment: the elements' size is tested (a container of images holds pointers, so their pixels aren't counted) and `F_VN_CopyContainer` is caught. A refused copy shows null.
+- `_ITcVnImage.TryDeserializeFrom` (an image literal on graph load) no longer base64-decodes into a null buffer when `__NEW` fails, and catches `F_VN_CreateImageFromArray`. Either way it returns FALSE instead of stopping the PLC.
+- Not covered: the test is a snapshot, so another task can still take the memory between it and the copy (the catch then applies). A graph's own nodes are already caught by `VisionNode`, but a throw there still means the router is full. This doesn't explain what filled it.
+- libTest: `TestTryCopyContentFrom_CopiesImage`, `TestTryCopyContentFrom_NoRoomIsOmitted`, `TestTryCopyContentFrom_ThenCopiesAgain`; libTest references 0.17.14.
+
 ## v0.17.13-beta — skipped label IDs are a warning, not a failure
 
 - references mobject-graph v0.20.2 (alarm severity) and mobject-graph-plc-pack v0.21.3.

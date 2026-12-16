@@ -1,0 +1,52 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.18">
+  <POU Name="RouterHasRoomForCopy" Id="{a850c09f-f0e5-467d-a066-62ca2b81730f}" SpecialFunc="None">
+    <Declaration><![CDATA[// TRUE when the router has room now for a copy of CopyBytes and, at the same time, for
+// VisionPackSettings.DisplayCopyReserveBytes more. That reserve is left for everything else (other
+// tasks, the status document).
+// Why: Tc3_Vision allocates images from the router, and when it runs out, F_VN_CopyImage and friends
+// throw ("Vision: Memory allocation failed", 0xE8A10102) instead of returning an HRESULT, which
+// stops the PLC. On production (16 Dec) a Display's copy of a 36 MB image did that, and other tasks
+// failed with it in the same instant.
+// It test-allocates both blocks, holding the first while it takes the second, then frees them at
+// once. That measures the router now, inside the pass; FB_GetRouterStatusInfo answers cycles later.
+// A copy under 4 MB is TRUE without a test.
+FUNCTION RouterHasRoomForCopy : BOOL
+VAR_INPUT
+	CopyBytes : ULINT;
+END_VAR
+VAR
+	copyProbe : POINTER TO BYTE;
+	reserveProbe : POINTER TO BYTE;
+END_VAR
+VAR CONSTANT
+	PROBE_FROM_BYTES : ULINT := 4 * 1024 * 1024; // a smaller copy isn't worth a test allocation
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[IF CopyBytes < PROBE_FROM_BYTES THEN
+	RouterHasRoomForCopy := TRUE;
+	RETURN;
+END_IF
+IF CopyBytes > UDINT_TO_ULINT(DatatypeLimits.UDINT_MAX_VALUE) THEN
+	RETURN;
+END_IF
+
+copyProbe := __NEW(BYTE, ULINT_TO_UDINT(CopyBytes));
+IF copyProbe = 0 THEN
+	RETURN;
+END_IF
+
+IF VisionPackSettings.DisplayCopyReserveBytes > 0 THEN
+	reserveProbe := __NEW(BYTE, VisionPackSettings.DisplayCopyReserveBytes);
+	IF reserveProbe = 0 THEN
+		__DELETE(copyProbe);
+		RETURN;
+	END_IF
+	__DELETE(reserveProbe);
+END_IF
+
+__DELETE(copyProbe);
+RouterHasRoomForCopy := TRUE;]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>
