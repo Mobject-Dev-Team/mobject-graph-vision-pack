@@ -8,6 +8,8 @@ FUNCTION_BLOCK _ITcVnImage EXTENDS InterfaceDatatypeBase IMPLEMENTS I_InterfaceD
 VAR
 	localData : ITcVnImage;
 	activeData : REFERENCE TO ITcVnImage REF= localData;
+	omittedReason : STRING(40); // why the last TryCopyContentFrom left this empty; '' when it didn't
+	omittedInfo : _TcVnImageInfo; // the image it didn't copy, for SerializeWith
 END_VAR
 ]]></Declaration>
     <Implementation>
@@ -247,8 +249,13 @@ VAR
 END_VAR]]></Declaration>
       <Implementation>
         <ST><![CDATA[IF NOT (activeData <> 0) THEN
-	// no image available
-	Serializer.AddNull();
+	IF omittedReason <> '' THEN
+		// TryCopyContentFrom refused or lost the copy: say what wasn't shown, and why
+		SerializeOmitted(Serializer, omittedInfo, omittedReason);
+	ELSE
+		// no image available
+		Serializer.AddNull();
+	END_IF
 	RETURN;
 END_IF
 
@@ -268,13 +275,13 @@ documentSize := UDINT_TO_ULINT(Serializer.GetSerializedDataLength()) + ((exportI
 IF exportImageSize > DINT_TO_ULINT(DatatypeLimits.DINT_MAX_VALUE) // AddBase64 takes a DINT length
 	OR_ELSE documentSize > UDINT_TO_ULINT(VisionPackSettings.MaxStatusImageBytes)
 	OR_ELSE NOT RouterHasRoomFor(documentSize) THEN
-	SerializeOmitted(Serializer, imageInfo);
+	SerializeOmitted(Serializer, imageInfo, 'too large');
 	RETURN;
 END_IF
 
 buffer := __NEW(BYTE, ULINT_TO_UDINT(exportImageSize));
 IF buffer = 0 THEN
-	SerializeOmitted(Serializer, imageInfo);
+	SerializeOmitted(Serializer, imageInfo, 'too large');
 	RETURN;
 END_IF
 
@@ -294,17 +301,30 @@ Serializer.EndObject();
 __DELETE(buffer);]]></ST>
       </Implementation>
     </Method>
+    <Method Name="ReleaseLocalCopy" Id="{870a5ca1-6788-4273-8114-9f0e999a0797}" FolderPath="Customize\Private\">
+      <Declaration><![CDATA[METHOD PRIVATE ReleaseLocalCopy
+VAR_INPUT
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[// Only an image this instance owns: when it refers to another one's (MakeReferenceTo), that isn't ours
+// to release. Also stops a stale copy standing in for one that was refused.
+IF ADR(activeData) = ADR(localData) THEN
+	TryTcReleaseLocal();
+END_IF]]></ST>
+      </Implementation>
+    </Method>
     <Method Name="SerializeOmitted" Id="{dd9ff61b-f0e6-4bfc-ad78-2ae72e0467f2}" FolderPath="Customize\">
       <Declaration><![CDATA[METHOD PRIVATE SerializeOmitted
 VAR_INPUT
 	Serializer : I_Serializer;
 	ImageInfo : I_Serializable; // the original image's _TcVnImageInfo
+	Reason : STRING(40); // 'too large' (the editor words that one itself), or shown as 'not sent (<Reason>)'
 END_VAR]]></Declaration>
       <Implementation>
         <ST><![CDATA[// The original image's info, so the editor can say what wasn't shown.
 Serializer.StartObject();
 Serializer.AddKeyObject('imageInfo', ImageInfo);
-Serializer.AddKeyString('omitted', 'too large');
+Serializer.AddKeyString('omitted', Reason);
 Serializer.EndObject();]]></ST>
       </Implementation>
     </Method>
@@ -358,18 +378,49 @@ VAR_INPUT
 END_VAR
 VAR
 	ipSrcImage : I_InterfaceDatatype_ITcVnImage;
+	ipSrc : ITcVnImage; // the source's image, not a reference we hold
 	hresult : HRESULT;
+	exception : __SYSTEM.ExceptionCode;
+	threw : BOOL;
 END_VAR]]></Declaration>
       <Implementation>
         <ST><![CDATA[IF NOT __QUERYINTERFACE(Source, ipSrcImage) THEN
 	RETURN;
 END_IF
 
-hresult := F_VN_CopyImage(
-    ipSrcImage := ipSrcImage.Value,
-	ipDestImage := Value,
-	hrPrev:= S_OK);
-    
+// A Display copies its input through this every pass (mobject-graph's AnyInterfaceDisplayNode, which
+// isn't a VisionNode, so nothing else catches for it). F_VN_CopyImage allocates the copy from the
+// router, and when that fails it throws ("Vision: Memory allocation failed", 0xE8A10102) instead of
+// returning an HRESULT, which stops the PLC: production, 16 Dec, a 36 MB RGB image. So a large copy
+// only goes ahead when the router has room for it plus VisionPackSettings.DisplayCopyReserveBytes,
+// and the call is caught. When it doesn't go ahead, this is left empty, and SerializeWith sends
+// {imageInfo, omitted: <reason>}: the editor shows the size and the reason, and the PLC keeps running.
+omittedReason := '';
+ipSrc := ipSrcImage.Value;
+IF ipSrc <> 0 THEN
+	ipSrc.GetImageInfo(omittedInfo.Value);
+	IF omittedInfo.Value.nImageSize >= 4 * 1024 * 1024 THEN
+		// Drop the previous copy first, so the copy never needs room for two and the test below
+		// measures what the copy will actually take.
+		ReleaseLocalCopy();
+		IF NOT RouterHasRoomForCopy(omittedInfo.Value.nImageSize) THEN
+			omittedReason := 'no memory to copy';
+			RETURN;
+		END_IF
+	END_IF
+END_IF
+
+__TRY
+	hresult := F_VN_CopyImage(ipSrcImage := ipSrc, ipDestImage := Value, hrPrev := S_OK);
+__CATCH(exception)
+	threw := TRUE;
+__ENDTRY
+
+IF threw THEN
+	ReleaseLocalCopy();
+	omittedReason := CONCAT('copy threw 16#', DWORD_TO_HEXSTR(TO_DWORD(exception), 8, FALSE));
+	RETURN;
+END_IF
 
 TryCopyContentFrom := SUCCEEDED(hresult);]]></ST>
       </Implementation>
@@ -386,6 +437,8 @@ VAR
 	buffer : POINTER TO BYTE;
 	hr : HRESULT;
 	elementType : ETcVnElementType;
+	exception : __SYSTEM.ExceptionCode;
+	threw : BOOL;
 END_VAR
 ]]></Declaration>
       <Implementation>
@@ -401,6 +454,10 @@ IF imageSizeInBytes = 0 THEN
 END_IF
 
 buffer := __NEW(BYTE, imageSizeInBytes);
+IF buffer = 0 THEN
+	// the router has no room for it: base64 into a null buffer would stop the PLC
+	RETURN;
+END_IF
 
 IF NOT Deserializer.TryGetKeyBase64('imageData', buffer, UDINT_TO_DINT(imageSizeInBytes), Feedback) THEN
 	__DELETE(buffer);
@@ -409,16 +466,26 @@ END_IF
 
 TryGetElementTypeFromInfo(imageInfo.Value, elementType);
 
-hr := F_VN_CreateImageFromArray(
-	pData := buffer,
-	ipImage := activeData,
-	nWidth := imageInfo.nWidth.Value,
-	nHeight :=  imageInfo.nHeight.Value,
-	ePixelType := elementType,
-	nChannelNum := imageInfo.stPixelFormat.nChannels.Value, 
-	hrPrev := hr);
+// like F_VN_CopyImage, this throws rather than fails when the router can't hold the image
+__TRY
+	hr := F_VN_CreateImageFromArray(
+		pData := buffer,
+		ipImage := activeData,
+		nWidth := imageInfo.nWidth.Value,
+		nHeight :=  imageInfo.nHeight.Value,
+		ePixelType := elementType,
+		nChannelNum := imageInfo.stPixelFormat.nChannels.Value,
+		hrPrev := hr);
+__CATCH(exception)
+	threw := TRUE;
+__ENDTRY
 
 __DELETE(buffer);
+
+IF threw THEN
+	ReleaseLocalCopy();
+	RETURN;
+END_IF
 
 TryDeserializeFrom := TRUE;]]></ST>
       </Implementation>

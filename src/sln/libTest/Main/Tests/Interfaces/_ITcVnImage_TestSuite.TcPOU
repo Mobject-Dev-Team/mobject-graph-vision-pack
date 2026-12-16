@@ -12,6 +12,9 @@ TestSerializeTypeWith();
 TestSerializeWith_Empty();
 TestSerializeWith_Image_USINT();
 TestSerializeWith_OverLimitIsOmitted();
+TestTryCopyContentFrom_CopiesImage();
+TestTryCopyContentFrom_NoRoomIsOmitted();
+TestTryCopyContentFrom_ThenCopiesAgain();
 //TestTryDeserializeFrom();]]></ST>
     </Implementation>
     <Method Name="TestIsValidAfterImageAdded" Id="{2dfffca0-9286-0072-1d73-41a09ce04ce4}">
@@ -145,6 +148,103 @@ AssertEquals_STRING(
     Actual := actual,
     Message := 'An image over the status limit should be sent as imageInfo plus omitted, with no imageData.'
 );
+
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestTryCopyContentFrom_CopiesImage" Id="{0c4e2d6a-6b0e-4c55-9d0e-2f3b1c7a9e11}">
+      <Declaration><![CDATA[METHOD PUBLIC TestTryCopyContentFrom_CopiesImage
+VAR
+    source : _ITcVnImage;
+    display : _ITcVnImage;
+	data : ARRAY [1..16] OF USINT := [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16];
+    copied : BOOL;
+    serializer : JsonSerializer;
+    expected : STRING(500) := '{"imageInfo":{"nImageSize":16,"nWidth":4,"nHeight":4,"nXPadding":0,"nYPadding":0,"stPixelFormat":{"bSupported":true,"bSigned":false,"bPlanar":false,"bFloat":false,"nChannels":1,"ePixelEncoding":"TCVN_PE_NONE","ePixelPackMode":"TCVN_PPM_NONE","nElementSize":8,"nTotalSize":8}},"imageData":"AQIDBAUGBwgJCgsMDQ4PEA=="}';
+    actual : STRING(500);
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestTryCopyContentFrom_CopiesImage');
+
+F_VN_CreateImageFromArray(pData := ADR(data), ipImage := source.Value, nWidth := 4, nHeight := 4, ePixelType := ETcVnElementType.TCVN_ET_USINT, nChannelNum := 1, hrPrev := S_OK);
+
+copied := display.TryCopyContentFrom(source);
+serializer.Reset();
+display.SerializeWith(serializer);
+serializer.TryGetSerializedData(ADR(actual), SIZEOF(actual));
+
+AssertTrue(Condition := copied, Message := 'A small image should be copied.');
+AssertEquals_STRING(
+    Expected := expected,
+    Actual := actual,
+    Message := 'The copy should serialize with the source$'s pixels.'
+);
+
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestTryCopyContentFrom_NoRoomIsOmitted" Id="{5f1a8b3e-2d47-4e9a-b6c1-7a0d3e9f4b22}">
+      <Declaration><![CDATA[METHOD PUBLIC TestTryCopyContentFrom_NoRoomIsOmitted
+VAR
+    source : _ITcVnImage;
+    display : _ITcVnImage;
+    copied : BOOL;
+    savedReserve : UDINT;
+    serializer : JsonSerializer;
+    expected : STRING(500) := '{"imageInfo":{"nImageSize":4194304,"nWidth":2048,"nHeight":2048,"nXPadding":0,"nYPadding":0,"stPixelFormat":{"bSupported":true,"bSigned":false,"bPlanar":false,"bFloat":false,"nChannels":1,"ePixelEncoding":"TCVN_PE_NONE","ePixelPackMode":"TCVN_PPM_NONE","nElementSize":8,"nTotalSize":8}},"omitted":"no memory to copy"}';
+    actual : STRING(500);
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestTryCopyContentFrom_NoRoomIsOmitted');
+
+// 4 MB: just big enough to be tested against the router before the copy
+F_VN_CreateImage(ipImage := source.Value, nWidth := 2048, nHeight := 2048, ePixelType := ETcVnElementType.TCVN_ET_USINT, nChannelNum := 1, hrPrev := S_OK);
+
+// a reserve no router can hold, so the copy must be refused rather than tried
+savedReserve := VisionPackSettings.DisplayCopyReserveBytes;
+VisionPackSettings.DisplayCopyReserveBytes := 16#FFFFFF00;
+copied := display.TryCopyContentFrom(source);
+VisionPackSettings.DisplayCopyReserveBytes := savedReserve;
+
+serializer.Reset();
+display.SerializeWith(serializer);
+serializer.TryGetSerializedData(ADR(actual), SIZEOF(actual));
+
+AssertFalse(Condition := copied, Message := 'A copy the router has no room for should be refused.');
+AssertFalse(Condition := display.IsValid, Message := 'A refused copy should leave the display empty.');
+AssertEquals_STRING(
+    Expected := expected,
+    Actual := actual,
+    Message := 'A refused copy should be sent as the source$'s imageInfo plus omitted, with no imageData.'
+);
+
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestTryCopyContentFrom_ThenCopiesAgain" Id="{532c46d1-057e-4cf8-be82-a47d3dc56b86}">
+      <Declaration><![CDATA[METHOD PUBLIC TestTryCopyContentFrom_ThenCopiesAgain
+VAR
+    source : _ITcVnImage;
+    display : _ITcVnImage;
+    copied : BOOL;
+    savedReserve : UDINT;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestTryCopyContentFrom_ThenCopiesAgain');
+
+F_VN_CreateImage(ipImage := source.Value, nWidth := 2048, nHeight := 2048, ePixelType := ETcVnElementType.TCVN_ET_USINT, nChannelNum := 1, hrPrev := S_OK);
+
+savedReserve := VisionPackSettings.DisplayCopyReserveBytes;
+VisionPackSettings.DisplayCopyReserveBytes := 16#FFFFFF00;
+display.TryCopyContentFrom(source);
+// a reserve the router can hold (libTest's router is only 32 MB, under the 64 MB default), so the
+// next pass copies as usual
+VisionPackSettings.DisplayCopyReserveBytes := 0;
+copied := display.TryCopyContentFrom(source);
+VisionPackSettings.DisplayCopyReserveBytes := savedReserve;
+
+AssertTrue(Condition := copied, Message := 'Once there is room, the copy should go ahead.');
+AssertTrue(Condition := display.IsValid, Message := 'The display should hold the copy again.');
 
 TEST_FINISHED();]]></ST>
       </Implementation>

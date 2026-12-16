@@ -7,6 +7,10 @@ VAR_GLOBAL
 	// The most base64 image data one status document may carry, in bytes. An image that would go
 	// past it is sent as {imageInfo, omitted} instead of its pixels. Default 256 MB.
 	MaxStatusImageBytes : UDINT := 268435456;
+	// Router memory a Display's copy of an image or container must leave free, in bytes. A copy of
+	// 4 MB or more is only made when the router has room for it and for this much more at the same
+	// time; otherwise the Display sends {imageInfo, omitted} instead of throwing. Default 64 MB.
+	DisplayCopyReserveBytes : UDINT := 67108864;
 END_VAR
 ]]></Declaration>
   </GVL>
