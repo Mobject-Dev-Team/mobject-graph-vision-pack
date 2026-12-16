@@ -237,10 +237,11 @@ F_VN_CreateImage(ipImage := source.Value, nWidth := 2048, nHeight := 2048, ePixe
 savedReserve := VisionPackSettings.DisplayCopyReserveBytes;
 VisionPackSettings.DisplayCopyReserveBytes := 16#FFFFFF00;
 display.TryCopyContentFrom(source);
-VisionPackSettings.DisplayCopyReserveBytes := savedReserve;
-
-// with the default reserve the router has room again, so the next pass copies as usual
+// a reserve the router can hold (libTest's router is only 32 MB, under the 64 MB default), so the
+// next pass copies as usual
+VisionPackSettings.DisplayCopyReserveBytes := 0;
 copied := display.TryCopyContentFrom(source);
+VisionPackSettings.DisplayCopyReserveBytes := savedReserve;
 
 AssertTrue(Condition := copied, Message := 'Once there is room, the copy should go ahead.');
 AssertTrue(Condition := display.IsValid, Message := 'The display should hold the copy again.');
