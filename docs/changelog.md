@@ -1,10 +1,17 @@
 # Changelog
 
-## v0.17.16-beta — HoughCirclesExp rejects fParam1 0 and defaults to Beckhoff's thresholds
+## v0.17.16-beta — HoughCircles(Exp) checks its memory before the call
 
-- `F_VN_HoughCirclesExp`: the precheck now requires `fParam1 > 0`. It is the upper Canny threshold for both methods, and Beckhoff requires it to be > 0. At 0, nearly every pixel becomes an edge point, and the circle search's memory grows with them.
+- fixed: on production (16 Dec), a 3061×3919 image through HoughCirclesExp ran the router (3 GB) out. The call allocates in Tc3_Vision's job tasks (VTask1/VTask2), where no PLC `__TRY` reaches, so they faulted and the runtime stopped. PC Bot reproduced this on 851, and in the PLC task VisionNode caught it. `F_VN_HoughCircles` and `F_VN_HoughCirclesExp` now estimate the call's working memory in their precheck (`HoughCirclesFitsMemory`, new) and refuse to call when:
+  - the estimate is over `VisionPackSettings.MaxHoughCirclesBytes` (new, default 1 GB; 0 for no limit), or
+  - the router doesn't have it free now plus `DisplayCopyReserveBytes`: `RouterHasRoomForWork` (new) test-allocates it in 64 MB blocks and frees them.
+  The node then shows "Needs about N MB of router memory …: raise fInvAccuRatio (2 needs about a quarter) or use GRADIENT_ALT", with INVALIDPARM, and the PLC keeps running.
+- The estimate comes from PC Bot's measurements on 851 (Tc3_Vision 5.11.3). With GRADIENT it is 64 × pixels² / fInvAccuRatio² / 1e6 + 25 × pixels bytes; with GRADIENT_ALT, 40 × pixels; then 20% on top. Edges, radii, fParam2 and fMinDist made no difference, and a blank image used as much as a busy one. At ratio 1: 3 MP ≈ 650 MB, 6 MP ≈ 2.3 GB, 12 MP ≈ 9.5 GB. The 1 GB default allows GRADIENT at ratio 1 up to about 3.5 MP.
+- Not measured: ratios other than 1, 2 and 4, GRADIENT_ALT at ratio 2 or more, and `F_VN_HoughCircles` (taken as GRADIENT). Other job-task functions have no such check.
+- libTest: `HoughCirclesMemoryGuard_TestSuite` (4 tests).
+- `F_VN_HoughCirclesExp`'s precheck now also requires `fParam1 > 0`. It is the upper Canny threshold for both methods, and Beckhoff requires it to be > 0. At 0, nearly every pixel becomes an edge point, and the circle search's memory grows with them.
 - `fParam1` and `fParam2` default to 100, which are Beckhoff's defaults (they were 0, and 0 always failed the `fParam2` check). Graphs that set these values explicitly are unchanged.
-- This doesn't explain the 16 Dec memory exhaustion: that run used fParam1 100. A memory guard before the call waits on PC Bot's measurements.
+- Separately, `fParam1` 0 was never a crash route: Beckhoff's function rejects it with INVALIDPARM at no memory cost.
 - libTest references 0.17.16.
 
 ## v0.17.15-beta

@@ -11,6 +11,11 @@ VAR_GLOBAL
 	// 4 MB or more is only made when the router has room for it and for this much more at the same
 	// time; otherwise the Display sends {imageInfo, omitted} instead of throwing. Default 64 MB.
 	DisplayCopyReserveBytes : UDINT := 67108864;
+	// The most router memory one F_VN_HoughCircles(Exp) call may use, by its estimate
+	// (HoughCirclesFitsMemory), in bytes; 0 for no limit. Over it, or over what the router has free
+	// now less DisplayCopyReserveBytes, the node fails its precheck instead of calling. Default 1 GB:
+	// GRADIENT at fInvAccuRatio 1 fits up to about 3.5 MP; use 2 for larger images, or GRADIENT_ALT.
+	MaxHoughCirclesBytes : UDINT := 1073741824;
 END_VAR
 ]]></Declaration>
   </GVL>

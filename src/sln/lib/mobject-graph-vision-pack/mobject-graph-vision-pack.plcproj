@@ -786,6 +786,12 @@
     <Compile Include="Functions\Checks\RouterHasRoomForCopy.TcPOU">
       <SubType>Code</SubType>
     </Compile>
+    <Compile Include="Functions\Checks\RouterHasRoomForWork.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Functions\Checks\HoughCirclesFitsMemory.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
     <Compile Include="Functions\Checks\ImagesHaveMatchingChannels.TcPOU">
       <SubType>Code</SubType>
     </Compile>

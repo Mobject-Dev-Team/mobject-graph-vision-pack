@@ -94,6 +94,9 @@
     <Compile Include="Tests\Nodes\DrawComponentsLabelGuard_TestSuite.TcPOU">
       <SubType>Code</SubType>
     </Compile>
+    <Compile Include="Tests\Nodes\HoughCirclesMemoryGuard_TestSuite.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
     <Compile Include="Tests\Mocks\TestExecuteNeuralNetwork.TcPOU">
       <SubType>Code</SubType>
     </Compile>

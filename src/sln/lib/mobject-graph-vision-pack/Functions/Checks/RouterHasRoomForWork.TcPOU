@@ -1,0 +1,55 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.18">
+  <POU Name="RouterHasRoomForWork" Id="{85aea07e-b3b2-494a-a837-9ae4987a6f6e}" SpecialFunc="None">
+    <Declaration><![CDATA[// TRUE when the router has Bytes free now, plus VisionPackSettings.DisplayCopyReserveBytes for
+// everything else, for a call that allocates working memory in many pieces (F_VN_HoughCircles*).
+// It test-allocates the total in 64 MB blocks, holds them all, then frees them, so a fragmented
+// router isn't mistaken for a full one. It measures now, inside the pass.
+// Under 64 MB it is TRUE without a test; over 4 GB (more than a block list holds) it is FALSE.
+FUNCTION RouterHasRoomForWork : BOOL
+VAR_INPUT
+	Bytes : ULINT;
+END_VAR
+VAR
+	blocks : ARRAY [1..MAX_BLOCKS] OF POINTER TO BYTE;
+	count : UINT;
+	i : UINT;
+	remaining : ULINT;
+	size : UDINT;
+END_VAR
+VAR CONSTANT
+	CHUNK_BYTES : UDINT := 67108864; // 64 MB
+	MAX_BLOCKS : UINT := 64;
+	PROBE_FROM_BYTES : ULINT := 67108864; // less isn't worth a test allocation
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[IF Bytes < PROBE_FROM_BYTES THEN
+	RouterHasRoomForWork := TRUE;
+	RETURN;
+END_IF
+
+remaining := Bytes + UDINT_TO_ULINT(VisionPackSettings.DisplayCopyReserveBytes);
+IF remaining > UDINT_TO_ULINT(CHUNK_BYTES) * MAX_BLOCKS THEN
+	RETURN;
+END_IF
+
+WHILE remaining > 0 AND count < MAX_BLOCKS DO
+	size := ULINT_TO_UDINT(MIN(remaining, UDINT_TO_ULINT(CHUNK_BYTES)));
+	count := count + 1;
+	blocks[count] := __NEW(BYTE, size);
+	IF blocks[count] = 0 THEN
+		EXIT;
+	END_IF
+	remaining := remaining - size;
+END_WHILE
+
+RouterHasRoomForWork := (remaining = 0);
+
+FOR i := 1 TO count DO
+	IF blocks[i] <> 0 THEN
+		__DELETE(blocks[i]);
+	END_IF
+END_FOR]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

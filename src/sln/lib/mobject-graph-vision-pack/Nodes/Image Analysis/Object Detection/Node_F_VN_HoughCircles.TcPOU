@@ -62,6 +62,12 @@ AddOutput('hresult', hresult);
       <Declaration><![CDATA[METHOD PUBLIC PreExecutionCheck
 VAR_INPUT
 	Check : I_PreExecutionChecks;
+END_VAR
+VAR
+	width : UDINT;
+	height : UDINT;
+	fits : BOOL;
+	estimateBytes : ULINT;
 END_VAR]]></Declaration>
       <Implementation>
         <ST><![CDATA[Check.IsTrue(ipSrcImage.IsValid, 'ipSrcImage must contain an image');
@@ -69,7 +75,13 @@ Check.IsTrue(ipSrcImage.IsElementType(ETcVnElementType.TCVN_ET_USINT), 'ipSrcIma
 Check.IsTrue(ipSrcImage.HasChannelCount(1), 'ipSrcImage must contain 1 channel');
 Check.IsTrue((fInvAccuRatio.Value > 0), 'fInvAccuRatio must be greater than 0');
 Check.IsTrue((fMinDist.Value > 0), 'fMinDist must be greater than 0');
-]]></ST>
+
+// The call's working memory is allocated in Tc3_Vision's job tasks, where VisionNode's __TRY can't
+// reach: running the router out there stops the runtime (production, 16 Dec). So check it first.
+IF ipSrcImage.IsValid AND_THEN ipSrcImage.TryGetWidth(width) AND_THEN ipSrcImage.TryGetHeight(height) THEN
+	fits := HoughCirclesFitsMemory(Width := width, Height := height, InvAccuRatio := fInvAccuRatio.Value, HoughMethod := ETcVnHoughMethod.TCVN_HM_GRADIENT, EstimateBytes => estimateBytes);
+	Check.IsTrue(fits, CONCAT(CONCAT('Needs about ', ULINT_TO_STRING(estimateBytes / 1048576)), ' MB of router memory (HoughCirclesFitsMemory), more than MaxHoughCirclesBytes allows or the router has free: raise fInvAccuRatio (2 needs about a quarter), or use HoughCirclesExp with GRADIENT_ALT'));
+END_IF]]></ST>
       </Implementation>
     </Method>
   </POU>
