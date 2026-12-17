@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.17.15-beta
+
+- references mobject-core v0.10.1 (chunked requests are stored under 'req:' + Request-Id, so a large request's follow-up no longer fails with RESPONSE_NOT_FOUND when its Request-Id equals a Response-Id), mobject-graph v0.20.3 and mobject-graph-plc-pack v0.21.4. No node changes.
+- libTest references 0.17.15, mobject-core 0.10.1 and mobject-graph 0.20.3.
+
 ## v0.17.14-beta — a Display's copy no longer stops the PLC when the router is full
 
 - fixed: on production (16 Dec 10:42 UTC), a Display/ITcVnImage of a 3061×3919 RGB image (36 MB) stopped the PLC. The copy the Display makes each pass, `F_VN_CopyImage` in `_ITcVnImage.TryCopyContentFrom`, ran the router memory out and **threw** "Vision: Memory allocation failed" (0xE8A10102) instead of returning an HRESULT. Display (mobject-graph's `AnyInterfaceDisplayNode`) isn't a `VisionNode`, so the `__TRY` the nodes have since 0.17.4 didn't cover it.
