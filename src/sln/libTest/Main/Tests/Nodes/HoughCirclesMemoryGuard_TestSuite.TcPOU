@@ -34,14 +34,17 @@ TEST_FINISHED();]]></ST>
 VAR
 	fits : BOOL;
 	estimate : ULINT;
+	hint : STRING(120);
 END_VAR]]></Declaration>
       <Implementation>
         <ST><![CDATA[TEST('TestTwelveMegapixelsIsRefused');
 
-fits := HoughCirclesFitsMemory(Width := 4000, Height := 3000, InvAccuRatio := 1.0, HoughMethod := ETcVnHoughMethod.TCVN_HM_GRADIENT, EstimateBytes => estimate);
+fits := HoughCirclesFitsMemory(Width := 4000, Height := 3000, InvAccuRatio := 1.0, HoughMethod := ETcVnHoughMethod.TCVN_HM_GRADIENT, EstimateBytes => estimate, Hint => hint);
 
 AssertEquals_ULINT(Expected := 11419200000, Actual := estimate, Message := 'Estimate (with the 20% margin) differs from the 851 formula.');
 AssertFalse(Condition := fits, Message := '12 MP at fInvAccuRatio 1 (the 16 Dec case) is over MaxHoughCirclesBytes and must be refused.');
+// 4.0 is the lowest ratio in tenths under the 1 GB default (3.94; ratio 4 ran on 851)
+AssertEquals_STRING(Expected := 'over MaxHoughCirclesBytes: use fInvAccuRatio 4.0 or more, or GRADIENT_ALT', Actual := hint, Message := 'The hint should name the lowest ratio that fits.');
 TEST_FINISHED();]]></ST>
       </Implementation>
     </Method>
