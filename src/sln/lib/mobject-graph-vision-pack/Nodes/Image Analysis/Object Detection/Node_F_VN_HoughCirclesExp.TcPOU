@@ -11,8 +11,8 @@ VAR
     fInvAccuRatio : _LREAL(1.0);
     fMinDist : _LREAL(1.0);
 	eHoughMethod : _ETcVnHoughMethod(ETcVnHoughMethod.TCVN_HM_GRADIENT);
-    fParam1 : _LREAL(0.0);
-	fParam2 : _LREAL(0.0);
+    fParam1 : _LREAL(100.0); // Beckhoff's default
+	fParam2 : _LREAL(100.0); // Beckhoff's default
 	nMinRadius : _UDINT(0);
 	nMaxRadius : _UDINT(0);
 	hrPrev : _HRESULT(S_OK);
@@ -89,6 +89,10 @@ Check.IsTrue(
     'eHoughMethod must be GRADIENT or GRADIENT_ALT');
 	
 	
+// the upper Canny threshold for both methods: at 0 nearly every pixel becomes an edge point, and the
+// circle search's memory grows with them (Beckhoff: must be > 0)
+Check.IsTrue((fParam1.Value > 0), 'fParam1 (upper Canny threshold) must be greater than 0');
+
 IF (eHoughMethod.Value = ETcVnHoughMethod.TCVN_HM_GRADIENT_ALT) THEN
     Check.IsTrue((fParam2.Value > 0) AND (fParam2.Value < 1),
         'fParam2 (circle perfectness) must be > 0 and < 1 for GRADIENT_ALT');

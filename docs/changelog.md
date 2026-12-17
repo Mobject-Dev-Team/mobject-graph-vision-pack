@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.17.16-beta — HoughCirclesExp rejects fParam1 0 and defaults to Beckhoff's thresholds
+
+- `F_VN_HoughCirclesExp`: the precheck now requires `fParam1 > 0`. It is the upper Canny threshold for both methods, and Beckhoff requires it to be > 0. At 0, nearly every pixel becomes an edge point, and the circle search's memory grows with them.
+- `fParam1` and `fParam2` default to 100, which are Beckhoff's defaults (they were 0, and 0 always failed the `fParam2` check). Graphs that set these values explicitly are unchanged.
+- This doesn't explain the 16 Dec memory exhaustion: that run used fParam1 100. A memory guard before the call waits on PC Bot's measurements.
+- libTest references 0.17.16.
+
 ## v0.17.15-beta
 
 - references mobject-core v0.10.1 (chunked requests are stored under 'req:' + Request-Id, so a large request's follow-up no longer fails with RESPONSE_NOT_FOUND when its Request-Id equals a Response-Id), mobject-graph v0.20.3 and mobject-graph-plc-pack v0.21.4. No node changes.
