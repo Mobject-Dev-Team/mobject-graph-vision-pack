@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.17.17-beta
+
+- references mobject-core v0.10.2 (expired sessions are checked once a second, and collections no longer allocate change events no one listens to), mobject-graph v0.20.4 (alarm, extension and node checks no longer allocate, so a status poll is much cheaper; GetStatus lists nodes in execution order) and mobject-graph-plc-pack v0.21.5. No node changes. libTest moves with it.
+
 ## v0.17.16-beta — HoughCircles(Exp) checks its memory before the call
 
 - fixed: on production (16 Dec), a 3061×3919 image through HoughCirclesExp ran the router (3 GB) out. The call allocates in Tc3_Vision's job tasks (VTask1/VTask2), where no PLC `__TRY` reaches, so they faulted. On 851, PC Bot reproduced it: the PLC task caught its part and stayed in Run, the job tasks were dead, and the next TwinCAT restart took the service down. `F_VN_HoughCircles` and `F_VN_HoughCirclesExp` now estimate the call's working memory in their precheck (`HoughCirclesFitsMemory`, new) and refuse to call when:
