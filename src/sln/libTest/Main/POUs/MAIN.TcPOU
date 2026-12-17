@@ -98,6 +98,7 @@ VAR
     ExecuteNeuralNetwork_TestSuite : ExecuteNeuralNetwork_TestSuite;
     NeuralNetworkHelperNodes_TestSuite : NeuralNetworkHelperNodes_TestSuite;
     DrawComponentsLabelGuard_TestSuite : DrawComponentsLabelGuard_TestSuite;
+    HoughCirclesMemoryGuard_TestSuite : HoughCirclesMemoryGuard_TestSuite;
 	
 END_VAR
 ]]></Declaration>

@@ -1,0 +1,88 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.18">
+  <POU Name="HoughCirclesFitsMemory" Id="{613020cc-4bd5-472b-b0de-3868a6bb635a}" SpecialFunc="None">
+    <Declaration><![CDATA[// For F_VN_HoughCircles(Exp): TRUE when the call's working memory fits under
+// VisionPackSettings.MaxHoughCirclesBytes and the router has it free now (RouterHasRoomForWork).
+// Why: the call allocates in Tc3_Vision's job tasks, where no PLC __TRY reaches. When the router runs
+// out there, the job tasks fault (production 16 Dec; reproduced on 851 at 12 MP): the PLC task stays in
+// Run, but the vision job tasks are dead, and the next TwinCAT restart takes the service down.
+// The estimate is from PC Bot's measurements on 851 (Tc3_Vision 5.11.3, 17 Dec). Edges, radii,
+// fParam2 and fMinDist made no difference; a blank image used as much as a busy one.
+//   GRADIENT:     64 * pixels^2 / fInvAccuRatio^2 / 1e6 + 25 * pixels bytes  (3 MP, ratio 1: ~650 MB;
+//                 12 MP: ~9.5 GB; each doubling of fInvAccuRatio quarters the first term)
+//   GRADIENT_ALT: 40 * pixels bytes
+// then 20% on top, because the measured peaks are minimums (sampled every 15-30 ms, with gaps of up
+// to about a second).
+// Not measured: ratios that aren't 1, 2 or 4, GRADIENT_ALT at ratio 2 or more, and F_VN_HoughCircles
+// (taken as GRADIENT; it matched Exp at 3 MP ratio 1). A ratio <= 0 is TRUE here: the precheck rejects it.
+// When FALSE, Hint says what to change, for the node's message.
+FUNCTION HoughCirclesFitsMemory : BOOL
+VAR_INPUT
+	Width : UDINT;
+	Height : UDINT;
+	InvAccuRatio : LREAL;
+	HoughMethod : ETcVnHoughMethod;
+END_VAR
+VAR_OUTPUT
+	EstimateBytes : ULINT; // the estimate, with the margin
+	Hint : STRING(120); // when FALSE: what to change
+END_VAR
+VAR
+	pixels : LREAL;
+	estimate : LREAL;
+	budget : LREAL; // what MaxHoughCirclesBytes leaves for the quadratic term
+	minRatio : LREAL; // the lowest fInvAccuRatio under MaxHoughCirclesBytes
+	tenths : UDINT;
+END_VAR
+VAR CONSTANT
+	MARGIN : LREAL := 1.2;
+	MAX_ESTIMATE : LREAL := 1.0E18; // keeps LREAL_TO_ULINT in range
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[EstimateBytes := 0;
+Hint := '';
+// in LREAL: pixels^2 is far past UDINT, and past ULINT for very large images
+pixels := UDINT_TO_LREAL(Width) * UDINT_TO_LREAL(Height);
+
+IF HoughMethod = ETcVnHoughMethod.TCVN_HM_GRADIENT_ALT THEN
+	estimate := 40.0 * pixels;
+ELSE
+	IF InvAccuRatio <= 0 THEN
+		HoughCirclesFitsMemory := TRUE;
+		RETURN;
+	END_IF
+	estimate := 64.0 * pixels * pixels / (InvAccuRatio * InvAccuRatio) / 1.0E6 + 25.0 * pixels;
+END_IF
+
+estimate := MIN(estimate * MARGIN, MAX_ESTIMATE);
+EstimateBytes := LREAL_TO_ULINT(estimate);
+
+IF VisionPackSettings.MaxHoughCirclesBytes > 0
+	AND_THEN EstimateBytes > UDINT_TO_ULINT(VisionPackSettings.MaxHoughCirclesBytes) THEN
+	IF HoughMethod = ETcVnHoughMethod.TCVN_HM_GRADIENT_ALT THEN
+		Hint := 'over MaxHoughCirclesBytes: use a smaller image';
+		RETURN;
+	END_IF
+	// solve the estimate = MaxHoughCirclesBytes for the ratio, and round it up to a tenth
+	budget := UDINT_TO_LREAL(VisionPackSettings.MaxHoughCirclesBytes) / MARGIN - 25.0 * pixels;
+	IF budget <= 0 THEN
+		Hint := 'over MaxHoughCirclesBytes at any fInvAccuRatio: use GRADIENT_ALT or a smaller image';
+		RETURN;
+	END_IF
+	minRatio := SQRT(64.0 * pixels * pixels / 1.0E6 / budget);
+	tenths := LREAL_TO_UDINT(minRatio * 10.0);
+	IF UDINT_TO_LREAL(tenths) < minRatio * 10.0 THEN
+		tenths := tenths + 1;
+	END_IF
+	Hint := CONCAT(CONCAT(CONCAT(CONCAT('over MaxHoughCirclesBytes: use fInvAccuRatio ', UDINT_TO_STRING(tenths / 10)), '.'),
+		UDINT_TO_STRING(tenths MOD 10)), ' or more, or GRADIENT_ALT');
+	RETURN;
+END_IF
+
+HoughCirclesFitsMemory := RouterHasRoomForWork(EstimateBytes);
+IF NOT HoughCirclesFitsMemory THEN
+	Hint := 'the router does not have it free now (other graphs or tasks hold memory)';
+END_IF]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

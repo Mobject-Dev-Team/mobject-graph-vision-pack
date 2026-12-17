@@ -11,8 +11,8 @@ VAR
     fInvAccuRatio : _LREAL(1.0);
     fMinDist : _LREAL(1.0);
 	eHoughMethod : _ETcVnHoughMethod(ETcVnHoughMethod.TCVN_HM_GRADIENT);
-    fParam1 : _LREAL(0.0);
-	fParam2 : _LREAL(0.0);
+    fParam1 : _LREAL(100.0); // Beckhoff's default
+	fParam2 : _LREAL(100.0); // Beckhoff's default
 	nMinRadius : _UDINT(0);
 	nMaxRadius : _UDINT(0);
 	hrPrev : _HRESULT(S_OK);
@@ -75,6 +75,13 @@ AddOutput('hresult', hresult);]]></ST>
       <Declaration><![CDATA[METHOD PUBLIC PreExecutionCheck
 VAR_INPUT
 	Check : I_PreExecutionChecks;
+END_VAR
+VAR
+	width : UDINT;
+	height : UDINT;
+	fits : BOOL;
+	estimateBytes : ULINT;
+	hint : STRING(120);
 END_VAR]]></Declaration>
       <Implementation>
         <ST><![CDATA[Check.IsTrue(ipSrcImage.IsValid, 'ipSrcImage must contain an image');
@@ -89,6 +96,9 @@ Check.IsTrue(
     'eHoughMethod must be GRADIENT or GRADIENT_ALT');
 	
 	
+// the upper Canny threshold for both methods (Beckhoff: must be > 0; the call returns INVALIDPARM)
+Check.IsTrue((fParam1.Value > 0), 'fParam1 (upper Canny threshold) must be greater than 0');
+
 IF (eHoughMethod.Value = ETcVnHoughMethod.TCVN_HM_GRADIENT_ALT) THEN
     Check.IsTrue((fParam2.Value > 0) AND (fParam2.Value < 1),
         'fParam2 (circle perfectness) must be > 0 and < 1 for GRADIENT_ALT');
@@ -100,6 +110,13 @@ END_IF
 IF (nMaxRadius.Value > 0) THEN
     Check.IsTrue((nMaxRadius.Value >= nMinRadius.Value),
         'nMaxRadius must be >= nMinRadius when non-zero');
+END_IF
+
+// The call's working memory is allocated in Tc3_Vision's job tasks, where VisionNode's __TRY can't
+// reach: running the router out there kills the job tasks (production, 16 Dec). So check it first.
+IF ipSrcImage.IsValid AND_THEN ipSrcImage.TryGetWidth(width) AND_THEN ipSrcImage.TryGetHeight(height) THEN
+	fits := HoughCirclesFitsMemory(Width := width, Height := height, InvAccuRatio := fInvAccuRatio.Value, HoughMethod := eHoughMethod.Value, EstimateBytes => estimateBytes, Hint => hint);
+	Check.IsTrue(fits, CONCAT(CONCAT(CONCAT('Needs about ', ULINT_TO_STRING(estimateBytes / 1048576)), ' MB of router memory, '), hint));
 END_IF]]></ST>
       </Implementation>
     </Method>

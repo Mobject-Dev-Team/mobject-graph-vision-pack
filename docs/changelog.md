@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.17.16-beta — HoughCircles(Exp) checks its memory before the call
+
+- fixed: on production (16 Dec), a 3061×3919 image through HoughCirclesExp ran the router (3 GB) out. The call allocates in Tc3_Vision's job tasks (VTask1/VTask2), where no PLC `__TRY` reaches, so they faulted. On 851, PC Bot reproduced it: the PLC task caught its part and stayed in Run, the job tasks were dead, and the next TwinCAT restart took the service down. `F_VN_HoughCircles` and `F_VN_HoughCirclesExp` now estimate the call's working memory in their precheck (`HoughCirclesFitsMemory`, new) and refuse to call when:
+  - the estimate is over `VisionPackSettings.MaxHoughCirclesBytes` (new, default 1 GB; 0 for no limit), or
+  - the router doesn't have it free now plus `DisplayCopyReserveBytes`: `RouterHasRoomForWork` (new) test-allocates it in 64 MB blocks and frees them.
+  The node then fails with INVALIDPARM and "Needs about N MB of router memory, " plus what to change: the lowest `fInvAccuRatio` under the limit (e.g. "use fInvAccuRatio 4.0 or more, or GRADIENT_ALT" at 12 MP), or that the router doesn't have it free now. The PLC keeps running.
+- **Behaviour change:** with the 1 GB default, GRADIENT at ratio 1 is refused above about 3.5 MP, although 4 and 6 MP ran on 851 with the router to spare. Graphs at those sizes need `fInvAccuRatio` 2, GRADIENT_ALT, or a larger `MaxHoughCirclesBytes`.
+- The router test takes 80–100 ms at 3 MP ratio 1 on the usermode runtime (about 300 ms the first time after activation; 21 ms for GRADIENT_ALT). It stays, because only it sees memory that something else holds.
+- The estimate comes from PC Bot's measurements on 851 (Tc3_Vision 5.11.3). With GRADIENT it is 64 × pixels² / fInvAccuRatio² / 1e6 + 25 × pixels bytes; with GRADIENT_ALT, 40 × pixels; then 20% on top. Edges, radii, fParam2 and fMinDist made no difference, and a blank image used as much as a busy one. At ratio 1: 3 MP ≈ 650 MB, 6 MP ≈ 2.3 GB, 12 MP ≈ 9.5 GB. The 1 GB default allows GRADIENT at ratio 1 up to about 3.5 MP.
+- Not measured: ratios other than 1, 2 and 4, GRADIENT_ALT at ratio 2 or more, and `F_VN_HoughCircles` beyond 3 MP ratio 1, where it used the same memory as Exp with GRADIENT. Other job-task functions have no such check.
+- libTest: `HoughCirclesMemoryGuard_TestSuite` (4 tests, including the hint).
+- `F_VN_HoughCirclesExp`'s precheck now also requires `fParam1 > 0`. It is the upper Canny threshold for both methods, and Beckhoff requires it to be > 0.
+- `fParam1` and `fParam2` default to 100, which are Beckhoff's defaults (they were 0, and 0 always failed the `fParam2` check). Graphs that set these values explicitly are unchanged.
+- Separately, `fParam1` 0 was never a crash route: Beckhoff's function rejects it with INVALIDPARM at no memory cost.
+- libTest references 0.17.16.
+
 ## v0.17.15-beta
 
 - references mobject-core v0.10.1 (chunked requests are stored under 'req:' + Request-Id, so a large request's follow-up no longer fails with RESPONSE_NOT_FOUND when its Request-Id equals a Response-Id), mobject-graph v0.20.3 and mobject-graph-plc-pack v0.21.4. No node changes.
