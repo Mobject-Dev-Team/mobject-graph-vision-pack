@@ -151,12 +151,14 @@
     </PlaceholderReference>
   </ItemGroup>
   <ItemGroup>
-    <LibraryReference Include="mobject-core,0.10.3,mobject">
+    <PlaceholderReference Include="mobject-core">
+      <DefaultResolution>mobject-core, * (mobject)</DefaultResolution>
       <Namespace>mobject_core</Namespace>
-    </LibraryReference>
-    <LibraryReference Include="mobject-graph-vision-pack,0.17.18,mobject">
+    </PlaceholderReference>
+    <PlaceholderReference Include="mobject-graph-vision-pack">
+      <DefaultResolution>mobject-graph-vision-pack, * (mobject)</DefaultResolution>
       <Namespace>mobject_graph_vision_pack</Namespace>
-    </LibraryReference>
+    </PlaceholderReference>
   </ItemGroup>
   <ItemGroup>
     <None Include="Main.tmc">
@@ -165,9 +167,10 @@
   </ItemGroup>
   <ItemGroup>
     <Folder Include="Tests\Nodes" />
-    <LibraryReference Include="mobject-graph,0.20.5,mobject">
+    <PlaceholderReference Include="mobject-graph">
+      <DefaultResolution>mobject-graph, * (mobject)</DefaultResolution>
       <Namespace>mobject_graph</Namespace>
-    </LibraryReference>
+    </PlaceholderReference>
   </ItemGroup>
   <ItemGroup>
     <PlaceholderResolution Include="Tc3_Vision">

@@ -19,7 +19,7 @@
     <Company>mobject</Company>
     <Released>false</Released>
     <Title>mobject-graph-vision-pack</Title>
-    <ProjectVersion>0.17.18</ProjectVersion>
+    <ProjectVersion>0.17.19</ProjectVersion>
     <DefaultNamespace>mobject-graph-vision-pack</DefaultNamespace>
     <Placeholder>mobject-graph-vision-pack</Placeholder>
     <Author>mobject dev team</Author>
@@ -37,15 +37,18 @@
     </SelectedLibraryCategories>
   </PropertyGroup>
   <ItemGroup>
-    <LibraryReference Include="mobject-core,0.10.3,mobject">
+    <PlaceholderReference Include="mobject-core">
+      <DefaultResolution>mobject-core, 0.10.4 (mobject)</DefaultResolution>
       <Namespace>mobject_core</Namespace>
-    </LibraryReference>
-    <LibraryReference Include="mobject-graph,0.20.5,mobject">
+    </PlaceholderReference>
+    <PlaceholderReference Include="mobject-graph">
+      <DefaultResolution>mobject-graph, 0.20.6 (mobject)</DefaultResolution>
       <Namespace>mobject_graph</Namespace>
-    </LibraryReference>
-    <LibraryReference Include="mobject-graph-plc-pack,0.21.6,mobject">
+    </PlaceholderReference>
+    <PlaceholderReference Include="mobject-graph-plc-pack">
+      <DefaultResolution>mobject-graph-plc-pack, 0.21.7 (mobject)</DefaultResolution>
       <Namespace>mobject_graph_plc_pack</Namespace>
-    </LibraryReference>
+    </PlaceholderReference>
   </ItemGroup>
   <ItemGroup>
     <PlaceholderReference Include="Tc2_Standard">
@@ -70,6 +73,7 @@
     </PlaceholderReference>
   </ItemGroup>
   <ItemGroup>
+    <Folder Include="TcLib" />
     <Folder Include="Datatypes" />
     <Folder Include="Datatypes\Aliases" />
     <Folder Include="Datatypes\Arrays" />
@@ -140,6 +144,12 @@
     <Folder Include="Nodes\VisionNode" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="TcLib\TcLibRequires.TcPOU">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="TcLib\TcLibVersion.TcGVL">
+      <SubType>Code</SubType>
+    </Compile>
     <Compile Include="Datatypes\Aliases\_GVCP_REGISTER_ADDRESS.TcPOU">
       <SubType>Code</SubType>
     </Compile>
