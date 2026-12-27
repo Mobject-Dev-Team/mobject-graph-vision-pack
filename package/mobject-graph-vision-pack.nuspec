@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TcPkg package for the mobject-graph-vision-pack library. Publish-TcLib sets the version and dependencies when it packs,
+     and adds library\ and tools\libraryinfo.ps1. -->
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>Mobject.TwinCAT.Lib.Graph.VisionPack</id>
+    <version>0.17.19</version>
+    <title>mobject-graph-vision-pack</title>
+    <authors>mobject dev team</authors>
+    <projectUrl>https://github.com/Mobject-Dev-Team/mobject-graph-vision-pack</projectUrl>
+    <copyright>Copyright (c) 2024 benhar-dev</copyright>
+    <licenseUrl>https://github.com/Mobject-Dev-Team/mobject-graph-vision-pack/blob/main/LICENSE</licenseUrl>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <tags>CategoryMobject VariantXAE AllowMultipleVersions InstallationLevel1</tags>
+    <description>Vision nodes for mobject-graph, for TwinCAT Vision (Tc3_Vision 5.11.3).</description>
+    <releaseNotes>https://github.com/Mobject-Dev-Team/mobject-graph-vision-pack/blob/main/docs/changelog.md</releaseNotes>
+    <dependencies />
+  </metadata>
+  <files>
+    <file src="tools\**" target="tools" />
+    <file src="library\**" target="tools\library" />
+  </files>
+</package>
