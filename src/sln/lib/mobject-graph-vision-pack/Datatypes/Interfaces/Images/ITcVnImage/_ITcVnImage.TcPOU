@@ -4,7 +4,7 @@
     <Declaration><![CDATA[{attribute 'linkalways'} 
 {attribute 'no_explicit_call' := 'This FB is a CLASS and must be accessed using methods or properties'}
 {attribute 'enable_dynamic_creation'}
-FUNCTION_BLOCK _ITcVnImage EXTENDS InterfaceDatatypeBase IMPLEMENTS I_InterfaceDatatype_ITcVnImage
+FUNCTION_BLOCK _ITcVnImage EXTENDS InterfaceDatatypeBase IMPLEMENTS I_InterfaceDatatype_ITcVnImage, I_RefusableCopy
 VAR
 	localData : ITcVnImage;
 	activeData : REFERENCE TO ITcVnImage REF= localData;
@@ -52,6 +52,22 @@ Clone := pClone^;
 ]]></ST>
       </Implementation>
     </Method>
+    <Property Name="CopyRefusedReason" Id="{feb52a2e-8b15-4734-982e-e76ea5ba0bec}" FolderPath="Customize\">
+      <Declaration><![CDATA[// For the Display's warning (mobject-graph, I_RefusableCopy): why the last TryCopyContentFrom refused.
+PROPERTY PUBLIC CopyRefusedReason : T_MAXSTRING]]></Declaration>
+      <Get Name="Get" Id="{fa44bdba-36dc-47cd-90bc-3732c295a1d5}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[IF omittedReason = '' THEN
+	RETURN;
+END_IF
+
+CopyRefusedReason := CONCAT(CONCAT(CONCAT(ULINT_TO_STRING(omittedInfo.Value.nImageSize / 1024), ' KB image: '), omittedReason), '. The graph still has the image');]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
     <Method Name="FB_exit" Id="{a33d2963-d734-027d-2b62-b9e1fd640a35}" FolderPath="Customize\Destructor\">
       <Declaration><![CDATA[METHOD FB_exit : BOOL
 VAR_INPUT

@@ -4,10 +4,11 @@
     <Declaration><![CDATA[{attribute 'linkalways'} 
 {attribute 'no_explicit_call' := 'This FB is a CLASS and must be accessed using methods or properties'}
 {attribute 'enable_dynamic_creation'}
-FUNCTION_BLOCK _ITcVnContainer EXTENDS InterfaceDatatypeBase IMPLEMENTS I_InterfaceDatatype_ITcVnContainer
+FUNCTION_BLOCK _ITcVnContainer EXTENDS InterfaceDatatypeBase IMPLEMENTS I_InterfaceDatatype_ITcVnContainer, I_RefusableCopy
 VAR
 	localData : ITcVnContainer;
 	activeData : REFERENCE TO ITcVnContainer REF= localData;
+	refusedReason : STRING(40); // why the last TryCopyContentFrom left this empty; '' when it didn't
 END_VAR
 ]]></Declaration>
     <Implementation>
@@ -50,6 +51,22 @@ Clone := pClone^;
 ]]></ST>
       </Implementation>
     </Method>
+    <Property Name="CopyRefusedReason" Id="{ce46c4d9-b491-4d14-b362-9cdba503940b}" FolderPath="Customize\">
+      <Declaration><![CDATA[// For the Display's warning (mobject-graph, I_RefusableCopy): why the last TryCopyContentFrom refused.
+PROPERTY PUBLIC CopyRefusedReason : T_MAXSTRING]]></Declaration>
+      <Get Name="Get" Id="{c2dadb44-93d4-4685-948d-3b233ae1a0fe}">
+        <Declaration><![CDATA[VAR
+END_VAR
+]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[IF refusedReason = '' THEN
+	RETURN;
+END_IF
+
+CopyRefusedReason := CONCAT(CONCAT('Container: ', refusedReason), '. The graph still has the container');]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
     <Method Name="FB_exit" Id="{0bff7f28-4b52-0f66-31e1-0b438dd7c454}" FolderPath="Customize\Destructor\">
       <Declaration><![CDATA[METHOD FB_exit : BOOL
 VAR_INPUT
@@ -1937,13 +1954,16 @@ END_IF
 // As _ITcVnImage.TryCopyContentFrom: a Display copies through this every pass, outside any VisionNode,
 // and a Tc3_Vision copy throws rather than fails when the router runs out. The test covers the
 // elements themselves (a container of images holds interface pointers, so their pixels aren't
-// counted); the catch covers the rest. A refused copy leaves the Display empty (null).
+// counted); the catch covers the rest. A refused copy leaves the Display empty (null), and
+// CopyRefusedReason says why.
+refusedReason := '';
 ipSrc := ipSrcContainer.Value;
 IF ipSrc <> 0 THEN
 	ipSrc.GetElementNum(elementNum);
 	ipSrc.GetElementSize(elementSize);
 	IF NOT RouterHasRoomForCopy(elementNum * elementSize) THEN
 		ReleaseLocalCopy();
+		refusedReason := 'no memory to copy';
 		RETURN;
 	END_IF
 END_IF
@@ -1956,6 +1976,7 @@ __ENDTRY
 
 IF threw THEN
 	ReleaseLocalCopy();
+	refusedReason := CONCAT('copy threw 16#', DWORD_TO_HEXSTR(TO_DWORD(exception), 8, FALSE));
 	RETURN;
 END_IF
 

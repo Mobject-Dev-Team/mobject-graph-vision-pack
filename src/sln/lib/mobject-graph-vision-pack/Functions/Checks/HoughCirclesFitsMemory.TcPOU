@@ -22,6 +22,7 @@ VAR_INPUT
 	Height : UDINT;
 	InvAccuRatio : LREAL;
 	HoughMethod : ETcVnHoughMethod;
+	HasMethodChoice : BOOL := TRUE; // FALSE for F_VN_HoughCircles, which has no eHoughMethod to change
 END_VAR
 VAR_OUTPUT
 	EstimateBytes : ULINT; // the estimate, with the margin
@@ -33,6 +34,7 @@ VAR
 	budget : LREAL; // what MaxHoughCirclesBytes leaves for the quadratic term
 	minRatio : LREAL; // the lowest fInvAccuRatio under MaxHoughCirclesBytes
 	tenths : UDINT;
+	alternative : STRING(50); // how to get GRADIENT_ALT from this node
 END_VAR
 VAR CONSTANT
 	MARGIN : LREAL := 1.2;
@@ -63,10 +65,15 @@ IF VisionPackSettings.MaxHoughCirclesBytes > 0
 		Hint := 'over MaxHoughCirclesBytes: use a smaller image';
 		RETURN;
 	END_IF
+	IF HasMethodChoice THEN
+		alternative := 'GRADIENT_ALT';
+	ELSE
+		alternative := 'F_VN_HoughCirclesExp with GRADIENT_ALT';
+	END_IF
 	// solve the estimate = MaxHoughCirclesBytes for the ratio, and round it up to a tenth
 	budget := UDINT_TO_LREAL(VisionPackSettings.MaxHoughCirclesBytes) / MARGIN - 25.0 * pixels;
 	IF budget <= 0 THEN
-		Hint := 'over MaxHoughCirclesBytes at any fInvAccuRatio: use GRADIENT_ALT or a smaller image';
+		Hint := CONCAT(CONCAT('over MaxHoughCirclesBytes at any fInvAccuRatio: use ', alternative), ' or a smaller image');
 		RETURN;
 	END_IF
 	minRatio := SQRT(64.0 * pixels * pixels / 1.0E6 / budget);
@@ -74,8 +81,8 @@ IF VisionPackSettings.MaxHoughCirclesBytes > 0
 	IF UDINT_TO_LREAL(tenths) < minRatio * 10.0 THEN
 		tenths := tenths + 1;
 	END_IF
-	Hint := CONCAT(CONCAT(CONCAT(CONCAT('over MaxHoughCirclesBytes: use fInvAccuRatio ', UDINT_TO_STRING(tenths / 10)), '.'),
-		UDINT_TO_STRING(tenths MOD 10)), ' or more, or GRADIENT_ALT');
+	Hint := CONCAT(CONCAT(CONCAT(CONCAT(CONCAT('over MaxHoughCirclesBytes: use fInvAccuRatio ', UDINT_TO_STRING(tenths / 10)), '.'),
+		UDINT_TO_STRING(tenths MOD 10)), ' or more, or '), alternative);
 	RETURN;
 END_IF
 

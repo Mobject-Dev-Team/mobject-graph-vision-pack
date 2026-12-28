@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.17.20-beta
+
+- a Display that can't copy an image or container because the router has no memory for it now raises a warning with the reason, e.g. "Not displayed: 35144 KB image: no memory to copy. The graph still has the image". Before, an image was only marked as not sent, and a container just showed empty. `_ITcVnImage` and `_ITcVnContainer` implement mobject-graph's new `I_RefusableCopy`, so this needs mobject-graph v0.20.7
+- `F_VN_HoughCircles`: when it refuses an image that needs too much memory, the message now suggests "F_VN_HoughCirclesExp with GRADIENT_ALT". It suggested GRADIENT_ALT alone, which this node can't select. `F_VN_HoughCirclesExp` keeps its message
+
 ## v0.17.19-beta
 
 - mobject-core, mobject-graph and mobject-graph-plc-pack are placeholders now, not fixed references. A project gets core v0.10.4, graph v0.20.6 and plc-pack v0.21.7 unless it chooses other versions. Core below v0.11.0, graph below v0.21.0 and plc-pack below v0.22.0 work without rebuilding this library. `TcLibRequires` stops the build with C0032 when a project picks a version outside those ranges. No node changes

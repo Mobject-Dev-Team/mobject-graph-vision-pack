@@ -11,7 +11,9 @@ END_VAR]]></Declaration>
       <ST><![CDATA[TestSmallImageFits();
 TestTwelveMegapixelsIsRefused();
 TestRatioQuartersTheQuadraticTerm();
-TestGradientAltIsLinear();]]></ST>
+TestGradientAltIsLinear();
+TestHintWithoutAMethodChoiceNamesExp();
+TestHintAtAnyRatioWithoutAMethodChoiceNamesExp();]]></ST>
     </Implementation>
     <Method Name="TestSmallImageFits" Id="{6780d85c-d82c-4681-a624-2e887b0a47ae}">
       <Declaration><![CDATA[METHOD PUBLIC TestSmallImageFits
@@ -77,6 +79,39 @@ fits := HoughCirclesFitsMemory(Width := 4000, Height := 3000, InvAccuRatio := 1.
 
 AssertEquals_ULINT(Expected := 576000000, Actual := estimate, Message := 'Estimate (with the 20% margin) differs from the 851 formula.');
 
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestHintWithoutAMethodChoiceNamesExp" Id="{5fd4415d-037b-4bc5-aefc-53c12adcf21e}">
+      <Declaration><![CDATA[METHOD PUBLIC TestHintWithoutAMethodChoiceNamesExp
+VAR
+	fits : BOOL;
+	hint : STRING(120);
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestHintWithoutAMethodChoiceNamesExp');
+
+fits := HoughCirclesFitsMemory(Width := 4000, Height := 3000, InvAccuRatio := 1.0, HoughMethod := ETcVnHoughMethod.TCVN_HM_GRADIENT, HasMethodChoice := FALSE, Hint => hint);
+
+AssertFalse(Condition := fits, Message := '12 MP at fInvAccuRatio 1 must be refused.');
+AssertEquals_STRING(Expected := 'over MaxHoughCirclesBytes: use fInvAccuRatio 4.0 or more, or F_VN_HoughCirclesExp with GRADIENT_ALT', Actual := hint, Message := 'F_VN_HoughCircles has no GRADIENT_ALT, so the hint should name the node that does.');
+TEST_FINISHED();]]></ST>
+      </Implementation>
+    </Method>
+    <Method Name="TestHintAtAnyRatioWithoutAMethodChoiceNamesExp" Id="{17650d2e-d3a1-45f8-85b4-d547d5bbadd8}">
+      <Declaration><![CDATA[METHOD PUBLIC TestHintAtAnyRatioWithoutAMethodChoiceNamesExp
+VAR
+	fits : BOOL;
+	hint : STRING(120);
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[TEST('TestHintAtAnyRatioWithoutAMethodChoiceNamesExp');
+
+// 40 MP: the linear term alone is over the 1 GB default. This is the longest hint, so it also checks that it isn't cut.
+fits := HoughCirclesFitsMemory(Width := 8000, Height := 5000, InvAccuRatio := 1.0, HoughMethod := ETcVnHoughMethod.TCVN_HM_GRADIENT, HasMethodChoice := FALSE, Hint => hint);
+
+AssertFalse(Condition := fits, Message := '40 MP must be refused at any fInvAccuRatio.');
+AssertEquals_STRING(Expected := 'over MaxHoughCirclesBytes at any fInvAccuRatio: use F_VN_HoughCirclesExp with GRADIENT_ALT or a smaller image', Actual := hint, Message := 'The hint should name the node that has GRADIENT_ALT.');
 TEST_FINISHED();]]></ST>
       </Implementation>
     </Method>
