@@ -212,6 +212,7 @@ serializer.TryGetSerializedData(ADR(actual), SIZEOF(actual));
 
 AssertFalse(Condition := copied, Message := 'A copy the router has no room for should be refused.');
 AssertFalse(Condition := display.IsValid, Message := 'A refused copy should leave the display empty.');
+AssertEquals_STRING(Expected := '4096 KB image: no memory to copy. The graph still has the image', Actual := display.CopyRefusedReason, Message := 'A refused copy should say why, for the Display$'s warning.');
 AssertEquals_STRING(
     Expected := expected,
     Actual := actual,
@@ -244,6 +245,7 @@ copied := display.TryCopyContentFrom(source);
 VisionPackSettings.DisplayCopyReserveBytes := savedReserve;
 
 AssertTrue(Condition := copied, Message := 'Once there is room, the copy should go ahead.');
+AssertEquals_STRING(Expected := '', Actual := display.CopyRefusedReason, Message := 'A good copy should clear the reason.');
 AssertTrue(Condition := display.IsValid, Message := 'The display should hold the copy again.');
 
 TEST_FINISHED();]]></ST>

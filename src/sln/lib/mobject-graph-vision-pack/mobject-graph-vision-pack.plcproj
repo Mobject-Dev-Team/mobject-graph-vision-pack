@@ -19,7 +19,7 @@
     <Company>mobject</Company>
     <Released>false</Released>
     <Title>mobject-graph-vision-pack</Title>
-    <ProjectVersion>0.17.19</ProjectVersion>
+    <ProjectVersion>0.17.20</ProjectVersion>
     <DefaultNamespace>mobject-graph-vision-pack</DefaultNamespace>
     <Placeholder>mobject-graph-vision-pack</Placeholder>
     <Author>mobject dev team</Author>
@@ -42,7 +42,7 @@
       <Namespace>mobject_core</Namespace>
     </PlaceholderReference>
     <PlaceholderReference Include="mobject-graph">
-      <DefaultResolution>mobject-graph, 0.20.6 (mobject)</DefaultResolution>
+      <DefaultResolution>mobject-graph, 0.20.7 (mobject)</DefaultResolution>
       <Namespace>mobject_graph</Namespace>
     </PlaceholderReference>
     <PlaceholderReference Include="mobject-graph-plc-pack">

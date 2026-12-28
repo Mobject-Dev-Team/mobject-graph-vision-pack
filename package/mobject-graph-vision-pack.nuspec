@@ -4,7 +4,7 @@
 <package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
   <metadata>
     <id>Mobject.TwinCAT.Lib.Graph.VisionPack</id>
-    <version>0.17.19</version>
+    <version>0.17.20</version>
     <title>mobject-graph-vision-pack</title>
     <authors>mobject dev team</authors>
     <projectUrl>https://github.com/Mobject-Dev-Team/mobject-graph-vision-pack</projectUrl>
