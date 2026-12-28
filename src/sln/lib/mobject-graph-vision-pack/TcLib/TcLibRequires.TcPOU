@@ -10,8 +10,8 @@
 FUNCTION TcLibRequires : BOOL
 VAR
     mobject_core_from_0_10_4_below_0_11_0 : UDINT(10004..10999) := mobject_core.TcLibVersion.NUMBER;
-    mobject_graph_from_0_20_6_below_0_21_0 : UDINT(20006..20999) := mobject_graph.TcLibVersion.NUMBER;
     mobject_graph_plc_pack_from_0_21_7_below_0_22_0 : UDINT(21007..21999) := mobject_graph_plc_pack.TcLibVersion.NUMBER;
+    mobject_graph_from_0_20_7_below_0_21_0 : UDINT(20007..20999) := mobject_graph.TcLibVersion.NUMBER;
 END_VAR]]></Declaration>
     <Implementation>
       <ST><![CDATA[TcLibRequires := TRUE;]]></ST>

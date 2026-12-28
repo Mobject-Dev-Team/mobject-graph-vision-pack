@@ -17,19 +17,19 @@
                                               "namespace":  "mobject_core",
                                               "guard":  true
                                           },
-                         "mobject-graph":  {
-                                               "packageId":  "Mobject.TwinCAT.Lib.Graph",
-                                               "min":  "0.20.6",
-                                               "below":  "0.21.0",
-                                               "namespace":  "mobject_graph",
-                                               "guard":  true
-                                           },
                          "mobject-graph-plc-pack":  {
                                                         "packageId":  "Mobject.TwinCAT.Lib.Graph.PlcPack",
                                                         "min":  "0.21.7",
                                                         "below":  "0.22.0",
                                                         "namespace":  "mobject_graph_plc_pack",
                                                         "guard":  true
-                                                    }
+                                                    },
+                         "mobject-graph":  {
+                                               "packageId":  "Mobject.TwinCAT.Lib.Graph",
+                                               "min":  "0.20.7",
+                                               "below":  "0.21.0",
+                                               "namespace":  "mobject_graph",
+                                               "guard":  true
+                                           }
                      }
 }

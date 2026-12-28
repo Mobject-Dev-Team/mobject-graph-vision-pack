@@ -7,9 +7,9 @@
 VAR_GLOBAL CONSTANT
     MAJOR : UINT := 0;
     MINOR : UINT := 17;
-    PATCH : UINT := 19;
-    NUMBER : UDINT := 17019; // MAJOR * 1000000 + MINOR * 1000 + PATCH
-    TEXT : STRING(23) := '0.17.19';
+    PATCH : UINT := 20;
+    NUMBER : UDINT := 17020; // MAJOR * 1000000 + MINOR * 1000 + PATCH
+    TEXT : STRING(23) := '0.17.20';
 END_VAR]]></Declaration>
   </GVL>
 </TcPlcObject>
